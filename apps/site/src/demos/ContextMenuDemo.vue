@@ -95,10 +95,7 @@ export default {
         },
         taskBar: {
           customLayout: this.renderTask,
-          tooltip: {
-            visible: true,
-            customLayout: this.renderTooltip
-          },
+          tooltip: { followCursor: false, showDelay: 100 },
           onClick: ({ task }) => {
             this.closeMenu()
             this.message = `点击：${task.title}`
@@ -126,9 +123,6 @@ export default {
     openMenu({ sourceTask: task, row, event }) {
       event.preventDefault()
       event.stopPropagation()
-      if (this.gantt && typeof this.gantt.hideTaskTooltip === 'function') {
-        this.gantt.hideTaskTooltip()
-      }
       const menuWidth = 128
       const menuHeight = 84
       this.menu = {
@@ -182,15 +176,6 @@ export default {
           <strong>${escapeHtml(task.title)}</strong>
           <span>${escapeHtml(task.subtitle)}</span>
           ${progressBar}
-        </div>
-      `
-    },
-    renderTooltip({ task, row, startDate, endDate }) {
-      return `
-        <div class="context-tooltip">
-          <strong>${escapeHtml(task.title)}</strong>
-          <span>${escapeHtml(row && row.name)}</span>
-          <time>${startDate.toLocaleString()} - ${endDate.toLocaleString()}</time>
         </div>
       `
     }
@@ -328,18 +313,5 @@ export default {
   bottom: 0;
   height: 4px;
   background: #2fba63;
-}
-
-.context-tooltip {
-  min-width: 220px;
-  display: grid;
-  gap: 4px;
-  color: #33474f;
-}
-
-.context-tooltip span,
-.context-tooltip time {
-  color: #67777d;
-  font-size: 12px;
 }
 </style>

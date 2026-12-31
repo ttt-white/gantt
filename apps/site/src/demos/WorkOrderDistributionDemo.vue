@@ -88,21 +88,6 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;')
 }
 
-function formatTooltipDate(date) {
-  const value = date instanceof Date ? date : new Date(date)
-  const month = String(value.getMonth() + 1).padStart(2, '0')
-  const day = String(value.getDate()).padStart(2, '0')
-  const hour = String(value.getHours()).padStart(2, '0')
-  const minute = String(value.getMinutes()).padStart(2, '0')
-  return `${month}-${day} ${hour}:${minute}`
-}
-
-function progressPercent(task) {
-  const value = Number(task.progress || 0) * 100
-  if (!Number.isFinite(value)) return 0
-  return Math.max(0, Math.min(100, value))
-}
-
 function createSummary(records) {
   return records.reduce((summary, row) => {
     summary.orderCount += row.orderCount
@@ -153,11 +138,9 @@ export default {
           customLayout: this.renderTask,
           draggable: false,
           hoverBringToFront: true,
-          tooltip: {
-            visible: true,
-            showDelay: 80,
-            customLayout: this.renderTooltip
-          }
+          labelText: task => [task.title, task.planCode || task.code].filter(Boolean).join(' · '),
+          subLabelText: task => task.productName,
+          tooltip: { followCursor: false, showDelay: 80 }
         },
         grid: {
           backgroundColor: '#fff',
@@ -214,27 +197,9 @@ export default {
 
       return `
         <div class="distribution-plan" style="background:${escapeHtml(task.color)}">
-          <i style="width:${progressPercent(task)}%"></i>
+          <i style="width:${task.progress ?? 0}%"></i>
           <strong>${escapeHtml(task.title)}</strong>
           <span>${escapeHtml(task.dispatchQuantity)} / ${escapeHtml(task.totalQuantity)}</span>
-        </div>
-      `
-    },
-    renderTooltip({ task, startDate, endDate }) {
-      if (task.type === 'load' || task.type === 'unload') {
-        return `
-          <div class="distribution-tooltip">
-            <strong>${escapeHtml(task.title)} ${escapeHtml(task.code)}</strong>
-            <span>${formatTooltipDate(startDate)} - ${formatTooltipDate(endDate)}</span>
-          </div>
-        `
-      }
-
-      return `
-        <div class="distribution-tooltip">
-          <strong>${escapeHtml(task.title)} / ${escapeHtml(task.planCode)}</strong>
-          <span>${escapeHtml(task.productName)}</span>
-          <span>${formatTooltipDate(startDate)} - ${formatTooltipDate(endDate)}</span>
         </div>
       `
     }
@@ -420,20 +385,5 @@ export default {
 .distribution-logistics b {
   font-weight: 600;
   opacity: 0.76;
-}
-
-.distribution-tooltip {
-  min-width: 220px;
-  display: grid;
-  gap: 6px;
-}
-
-.distribution-tooltip strong {
-  color: #1d3440;
-}
-
-.distribution-tooltip span {
-  color: #60727b;
-  font-size: 12px;
 }
 </style>

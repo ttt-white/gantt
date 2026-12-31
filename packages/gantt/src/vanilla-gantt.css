@@ -674,29 +674,170 @@
 }
 
 .vg-tooltip {
+  --vg-tip-border: #dce3ef;
+  --vg-tip-muted: #596b86;
+  --vg-tip-accent: #426fed;
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 10000;
-  max-width: 280px;
-  padding: 8px 10px;
-  border: 1px solid rgba(35, 65, 62, 0.16);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 8px 24px rgba(37, 55, 59, 0.16);
-  color: #2f3f42;
-  font-size: 12px;
-  line-height: 1.45;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, 100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: 13px 15px;
+  border: 1px solid var(--vg-tip-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 32px -6px rgb(21 39 82 / 18%), 0 2px 6px rgb(21 39 82 / 6%);
+  color: #192944;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   pointer-events: none;
+  user-select: none;
+}
+
+:where(.vg-tooltip) > * {
+  max-width: 100%;
+  max-height: calc(100vh - 44px);
+  overflow: hidden;
+}
+
+.vg-tooltip[data-side]::before {
+  content: '';
+  position: absolute;
+  left: clamp(16px, var(--vg-tip-arrow), 100% - 16px);
+  width: 9px;
+  height: 9px;
+  background: inherit;
+  border-right: 1px solid var(--vg-tip-border);
+  border-bottom: 1px solid var(--vg-tip-border);
+  transform: translateX(-50%) rotate(45deg);
+  bottom: -6px;
+}
+
+.vg-tooltip[data-side='bottom']::before {
+  top: -6px;
+  bottom: auto;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+.vg-tooltip[data-side='right']::before,
+.vg-tooltip[data-side='left']::before {
+  top: clamp(16px, var(--vg-tip-arrow), 100% - 16px);
+  bottom: auto;
+  left: -6px;
+  transform: translateY(-50%) rotate(135deg);
+}
+
+.vg-tooltip[data-side='left']::before {
+  left: auto;
+  right: -6px;
+  transform: translateY(-50%) rotate(-45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vg-tooltip { animation: vg-tooltip-enter 120ms ease-out; }
+}
+
+@keyframes vg-tooltip-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.vg-tooltip-default {
+  display: grid;
+  gap: 8px;
+  width: 232px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.vg-tooltip-default svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+  color: #7586a2;
+}
+
+.vg-tooltip-heading,
+.vg-tooltip-details,
+.vg-tooltip-time,
+.vg-tooltip-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+
+.vg-tooltip-title,
+.vg-tooltip-meta,
+.vg-tooltip-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .vg-tooltip-title {
-  font-weight: 700;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 650;
 }
 
-.vg-tooltip-time,
 .vg-tooltip-meta {
-  margin-top: 3px;
-  color: #667477;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f0f4fc;
+  color: #445c89;
+  font-size: 12px;
+  font-weight: 500;
 }
+
+.vg-tooltip-details,
+.vg-tooltip-date,
+.vg-tooltip-day,
+.vg-tooltip-progress {
+  color: var(--vg-tip-muted);
+  font-size: 12px;
+}
+
+.vg-tooltip-resource,
+.vg-tooltip-date,
+.vg-tooltip-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vg-tooltip-time {
+  padding-top: 10px;
+  margin-top: 3px;
+  border-top: 1px solid #e8edf5;
+}
+
+.vg-tooltip-range {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  gap: 7px;
+}
+
+.vg-tooltip-range time { font: inherit; color: inherit; }
+.vg-tooltip-day { display: block; font-weight: 400; }
+.vg-tooltip-duration { font-size: 12px; color: #435572; }
+.vg-tooltip-track { flex: 1; height: 5px; border-radius: 4px; background: #e9eef7; }
+.vg-tooltip-track i { display: block; height: 100%; border-radius: inherit; background: var(--vg-tip-accent); }
+.vg-tooltip-milestone { width: max-content; min-width: 145px; }
 
 .vg-loading {
   position: absolute;

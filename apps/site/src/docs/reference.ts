@@ -211,8 +211,22 @@ const bars: Chapter = {
       ['draggable', 'boolean | function', '设为 true 或让回调返回 true 以允许拖动。拖动会更新原任务的起止时间。', 'false'],
       ['dragStep', 'number', '拖动吸附步长，单位为毫秒。15 分钟可写成 15 * 60 * 1000。', '60000'],
       ['hoverBringToFront', 'boolean', '指针悬停时将当前任务提到最前。', 'false'],
-      ['tooltip', 'boolean | GanttTaskBarTooltipOptions', 'true 使用默认提示。对象支持 visible、customLayout、offsetX、offsetY、showDelay 和 className。', 'false']
+      ['tooltip', 'boolean | GanttTaskBarTooltipOptions', '设为 true 显示任务、资源、起止时间、时长和已有的进度。传入对象可调整位置和内容。', 'false']
     ] },
+    { id: 'tooltip', title: '悬停提示', prefix: 'taskBar.tooltip', text: '首页将提示框对齐到任务条，停留 100 毫秒后显示。移出任务、滚动图表、开始拖动或按 Esc 即可关闭。里程碑可通过 taskBar.milestoneTooltip 单独配置相同选项。', fields: [
+      ['visible', 'boolean', '使用对象配置时，设为 false 暂停显示并保留其他选项。', 'true'],
+      ['followCursor', 'boolean', '默认沿水平方向跟随指针。设为 false 时对齐任务条可见区域的中心，靠近窗口边缘时自动调整位置。', 'true'],
+      ['showDelay', 'number', '悬停多久后显示，单位为毫秒。提前移出会取消本次提示。', '0'],
+      ['offsetX', 'number', '水平偏移量，单位为像素。跟随指针时默认向右偏移 12，固定时默认居中。', '12 / 0'],
+      ['offsetY', 'number', '提示框与任务条上边缘或下边缘的间距，单位为像素。', '12'],
+      ['className', 'string', '为挂载在 document.body 下的提示框添加类名，使用全局样式设置外观。'],
+      ['customLayout', renderer, '返回 DOM 节点或 HTML 字符串。任务提示可读取 task、row、startDate、endDate，里程碑提示可读取 milestone 和 date。']
+    ], code: `chart.setOptions({
+  taskBar: {
+    tooltip: { followCursor: false, showDelay: 100 },
+    milestoneTooltip: { followCursor: false, showDelay: 100 }
+  }
+})` },
     { id: 'events', title: '事件回调', prefix: 'taskBar', text: '回调参数包含 task、row、event 和 ganttInstance。拖拽时还可以读取 sourceTask、originalStartDate 和 originalEndDate。', fields: [
       ['onClick', callback, '点击任务条。'], ['onContextMenu', callback, '右键点击任务条，可用于打开业务菜单。'],
       ['onMouseEnter', callback, '指针移入任务条。'], ['onMouseLeave', callback, '指针移出任务条。'],
@@ -486,6 +500,7 @@ export const details: Record<string, string> = {
   virtualScroll: docLink(performance, 'window'), loading: docLink(performance, 'slices'),
   scrollbar: docLink(performance, 'scrollbars'), performance: docLink(performance, 'metrics'),
   'record.tasks': docLink(data, 'tasks'), 'taskListTable.columns': docLink(table, 'columns'),
+  'taskBar.tooltip': docLink(bars, 'tooltip'), 'taskBar.milestoneTooltip': docLink(bars, 'tooltip'),
   'taskBar.restTime': docLink(bars, 'breaks'), 'timelineHeader.scales': docLink(timeline, 'scales'),
   'dependency.links': docLink(dependency, 'links')
 }

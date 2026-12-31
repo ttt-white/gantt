@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { checkDocumentation } from './documentation.mjs'
+import { checkBoardTooltips, checkTooltipOptions, checkTouchTooltips } from './tooltip.mjs'
 import { checkVirtualScroll } from './scroll.mjs'
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
@@ -48,6 +49,9 @@ async function checkIntegration() {
   await page.locator('.integration footer').filter({ hasText: '钢板下料 · 08:00' }).waitFor()
   await drag(task, 84)
   await page.locator('.integration footer').filter({ hasText: '钢板下料 · 09:00' }).waitFor()
+  await page.mouse.move(1, 1)
+  await task.hover()
+  assert.equal(await page.getByRole('tooltip').locator('time').first().textContent(), '09:00', 'hover shows the updated start time')
   const checkbox = page.getByRole('checkbox')
   await checkbox.check()
   await task.waitFor({ state: 'detached' })
@@ -62,6 +66,7 @@ async function checkSite(url) {
   await page.locator('#preview .operation').first().waitFor()
   assert.equal(await page.locator('#preview .operation').count(), 14)
   assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.endsWith('.js')).length), 1)
+  await checkBoardTooltips(page)
   await page.locator('[data-task-key="0-0"]').click()
   await page.locator('.vg-link-start').first().waitFor()
   await page.getByRole('button', { name: '日视图' }).click()
@@ -192,6 +197,30 @@ async function checkSite(url) {
       await page.getByRole('button', { name: '删除' }).click()
       await first.waitFor({ state: 'detached' })
     }
+    if (hash === '#/row-drag') {
+      await page.locator('.vg-task-fo[data-task-key="row-2-task"]').hover()
+      const tip = page.getByRole('tooltip')
+      await tip.waitFor()
+      assert.equal(await tip.locator('.vg-tooltip-name').count(), 0, 'the resource should not repeat the task title')
+    }
+    if (hash === '#/timeline') {
+      const viewport = page.locator('#demo .vg-scroll')
+      await viewport.evaluate(el => { el.scrollLeft = 360 })
+      const box = await viewport.boundingBox()
+      const bar = await page.locator('.vg-task-fo[data-task-key="timeline-task-1"]').boundingBox()
+      await page.mouse.move(box.x + 20, bar.y + 12)
+      const tip = await page.getByRole('tooltip').boundingBox()
+      assert.ok(Math.abs(tip.x + tip.width / 2 - (box.x + box.width / 2)) <= 2, 'anchor to the visible part of a long bar')
+    }
+    if (hash === '#/work-order-milestone') {
+      const order = page.locator('.vg-task-fo[data-task-key="wo-m-1"]')
+      await order.hover()
+      assert.equal(await order.locator('p').textContent(), '提前 3 天 2 小时')
+      const tip = page.getByRole('tooltip')
+      assert.equal(await tip.locator('.order-tooltip-delivery').textContent(), '提前 3 天 2 小时')
+      assert.match(await tip.textContent(), /JGDD2025501010001/)
+      await page.mouse.move(0, 0)
+    }
     if (hash === '#/basic') {
       await page.locator('#demo select').selectOption('day')
       await page.locator('.vg-task-fo').first().waitFor()
@@ -249,13 +278,16 @@ async function checkSite(url) {
 }
 
 try {
-  await checkSite(process.env.GANTT_SITE_URL || await serve('dist'))
+  const url = process.env.GANTT_SITE_URL || await serve('dist')
+  await checkSite(url)
+  await checkTouchTooltips(browser, url)
   for (const example of ['react', 'vue3']) {
     await page.goto(await serve(`examples/${example}/dist`))
     await checkIntegration()
     console.log(`Standalone ${example} build passed.`)
   }
   await checkVirtualScroll(page)
+  await checkTooltipOptions(page)
   assert.deepEqual(errors, [])
 } catch (error) {
   console.error(page.url(), errors)

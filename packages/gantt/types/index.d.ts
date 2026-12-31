@@ -249,22 +249,25 @@ export interface GanttMilestoneStyle {
   height?: number
 }
 
-export interface GanttTaskBarTooltipOptions {
+interface TooltipOptions {
   visible?: boolean
-  customLayout?: GanttRenderer<GanttTaskBarEventContext>
   className?: string
+  /** Track the pointer horizontally. Set to false to anchor to the visible bar or milestone. Defaults to true. */
+  followCursor?: boolean
+  /** Horizontal shift in pixels. Defaults to 12 while tracking and 0 when anchored. */
   offsetX?: number
+  /** Vertical spacing in pixels. Defaults to 12. */
   offsetY?: number
+  /** Hover delay in milliseconds. Defaults to 0. */
   showDelay?: number
 }
 
-export interface GanttMilestoneTooltipOptions {
-  visible?: boolean
+export interface GanttTaskBarTooltipOptions extends TooltipOptions {
+  customLayout?: GanttRenderer<GanttTaskBarEventContext>
+}
+
+export interface GanttMilestoneTooltipOptions extends TooltipOptions {
   customLayout?: GanttRenderer<GanttMilestoneCustomLayoutContext>
-  className?: string
-  offsetX?: number
-  offsetY?: number
-  showDelay?: number
 }
 
 export interface GanttFilterRowContext extends GanttRenderContext {

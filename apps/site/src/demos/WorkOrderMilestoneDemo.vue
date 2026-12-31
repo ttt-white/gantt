@@ -40,6 +40,18 @@ function formatTime(value) {
   return `${date.getFullYear()}-${month}-${day} ${hour}:${minute}`
 }
 
+function deliveryStatus(task) {
+  const delivery = task.milestones?.[0]?.date
+  if (!delivery) return null
+  const delta = new Date(delivery).getTime() - new Date(task.endDate).getTime()
+  const minutes = Math.round(Math.abs(delta) / 60000)
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor(minutes / 60) % 24
+  const parts = [days && `${days} 天`, hours && `${hours} 小时`, minutes % 60 && `${minutes % 60} 分钟`]
+  const label = minutes ? `${delta < 0 ? '延期' : '提前'} ${parts.filter(Boolean).join(' ')}` : '按时交付'
+  return { label, late: delta < 0, date: formatTime(delivery) }
+}
+
 const scaleOptions = {
   '4h': [
     { unit: 'day', step: 1, rowHeight: 20, style: { backgroundColor: '#dbe8e8', fontWeight: '700' } },
@@ -87,11 +99,13 @@ export default {
           milestoneStyle: { width: 18, height: 26 },
           milestoneCustomLayout: this.renderMilestone,
           milestoneTooltip: {
-            visible: true,
+            followCursor: false,
+            showDelay: 100,
             customLayout: this.renderMilestoneTooltip
           },
           tooltip: {
-            visible: true,
+            followCursor: false,
+            showDelay: 100,
             customLayout: this.renderTooltip
           }
         },
@@ -112,11 +126,9 @@ export default {
               {
                 id: 'wo-m-1',
                 title: '产品：生产产品1',
-                subtitle: '提前交货日期：3天6小时30分',
                 quantity: 20,
                 startDate: '2025-06-04T10:00:00',
                 endDate: '2025-06-05T06:00:00',
-                status: 'normal',
                 milestones: [
                   { id: 'm-1', title: '交付', date: '2025-06-08T08:00:00', label: '2025-06-08 08:00' }
                 ]
@@ -130,11 +142,9 @@ export default {
               {
                 id: 'wo-m-2',
                 title: '产品：生产产品1',
-                subtitle: '提前交货日期：0天6小时30分',
                 quantity: 20,
                 startDate: '2025-06-05T02:00:00',
                 endDate: '2025-06-06T12:00:00',
-                status: 'normal',
                 milestones: [
                   { id: 'm-2', title: '交付', date: '2025-06-08T20:00:00' }
                 ]
@@ -148,11 +158,9 @@ export default {
               {
                 id: 'wo-m-3',
                 title: '产品：生产产品1',
-                subtitle: '提前交货日期：3天',
                 quantity: 40,
                 startDate: '2025-06-06T00:00:00',
-                endDate: '2025-06-09T18:00:00',
-                status: 'normal'
+                endDate: '2025-06-09T18:00:00'
               }
             ]
           },
@@ -163,11 +171,9 @@ export default {
               {
                 id: 'wo-m-4',
                 title: '产品：生产产品1',
-                subtitle: '提前交货日期：1天',
                 quantity: 15,
                 startDate: '2025-06-09T09:00:00',
-                endDate: '2025-06-10T04:00:00',
-                status: 'normal'
+                endDate: '2025-06-10T04:00:00'
               }
             ]
           },
@@ -183,11 +189,9 @@ export default {
               {
                 id: 'wo-m-6',
                 title: '产品：生产产品1',
-                subtitle: '提前交货日期：延期3天6小时30分',
                 quantity: 20,
                 startDate: '2025-06-07T02:00:00',
                 endDate: '2025-06-08T22:00:00',
-                status: 'delay',
                 milestones: [
                   { id: 'm-6', title: '计划交付', date: '2025-06-07T10:00:00' }
                 ]
@@ -201,11 +205,9 @@ export default {
               {
                 id: 'wo-m-7',
                 title: '产品：生产产品1',
-                subtitle: '提前交货日期：3天6小时30分',
                 quantity: 20,
                 startDate: '2025-06-04T04:00:00',
                 endDate: '2025-06-06T00:00:00',
-                status: 'normal',
                 milestones: [
                   { id: 'm-7', title: '交付', date: '2025-06-08T20:00:00' }
                 ]
@@ -230,17 +232,18 @@ export default {
   },
   methods: {
     renderTask({ task }) {
-      const className = task.status === 'delay' ? 'order-task order-task--delay' : 'order-task'
+      const delivery = deliveryStatus(task)
+      const className = delivery?.late ? 'order-task order-task--delay' : 'order-task'
       return `
         <div class="${className}">
           <div><span>${escapeHtml(task.title)}</span><b>数量：${escapeHtml(task.quantity)}</b></div>
-          <p>${escapeHtml(task.subtitle)}</p>
+          <p>${escapeHtml(delivery?.label || '未设置交付时间')}</p>
         </div>
       `
     },
-    renderMilestone({ milestone }) {
+    renderMilestone() {
       return `
-        <div class="order-milestone" title="${escapeHtml(milestone.title || '')}">
+        <div class="order-milestone">
           <i></i>
           <b></b>
         </div>
@@ -255,19 +258,22 @@ export default {
         </div>
       `
     },
-    renderTooltip({ task }) {
-      const milestone = task.milestones && task.milestones[0]
+    renderTooltip({ task, row, startDate, endDate }) {
+      const delivery = deliveryStatus(task)
+      const status = delivery ? `<div class="order-tooltip-delivery${delivery.late ? ' is-late' : ''}">${escapeHtml(delivery.label)}</div>` : ''
       return `
         <div class="order-tooltip">
-          <p><span>工单编号：</span>${escapeHtml(task.id)}</p>
-          <p><span>优先级：</span>0</p>
-          <p><span>交货日期：</span>${escapeHtml(milestone ? formatTime(milestone.date).slice(0, 10) : '-')}</p>
-          <hr />
-          <p><span>产品：</span>${escapeHtml(task.title.replace('产品：', ''))}</p>
-          <p><span>数量：</span>${escapeHtml(task.quantity)}/40</p>
-          <hr />
-          <p><span>计划完成日期：</span>${escapeHtml(formatTime(task.endDate))}</p>
-          <p><span>提前交货日期：</span>${escapeHtml(task.subtitle.replace('提前交货日期：', ''))}</p>
+          <div class="order-tooltip-heading">
+            <strong>${escapeHtml(task.title.replace('产品：', ''))}</strong>
+            <span>数量 ${escapeHtml(task.quantity)}</span>
+          </div>
+          <div class="order-tooltip-code">${escapeHtml(row.name || task.id)}</div>
+          <dl>
+            <dt>计划开始</dt><dd>${escapeHtml(formatTime(startDate))}</dd>
+            <dt>计划完成</dt><dd>${escapeHtml(formatTime(endDate))}</dd>
+            <dt>计划交付</dt><dd>${escapeHtml(delivery?.date || '未设置')}</dd>
+          </dl>
+          ${status}
         </div>
       `
     }
@@ -408,48 +414,60 @@ export default {
 }
 
 .order-tooltip {
-  min-width: 260px;
-  color: #586367;
-  font-size: 12px;
+  width: 230px;
 }
 
-.order-milestone-tooltip {
+.order-milestone-tooltip,
+.order-tooltip dl {
   display: grid;
-  gap: 5px;
-  min-width: 160px;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  align-items: center;
 }
 
+.order-tooltip-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.order-tooltip strong,
 .order-milestone-tooltip strong {
-  color: #344247;
-  font-size: 13px;
+  font-size: 15px;
 }
 
+.order-tooltip-code,
+.order-tooltip-heading span,
+.order-tooltip dt,
 .order-milestone-tooltip span {
-  color: #68777b;
+  color: #596b86;
   font-size: 12px;
+}
+
+.order-tooltip dl {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #e8edf5;
+}
+
+.order-tooltip dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.order-tooltip-delivery {
+  margin-top: 10px;
+  color: #06795e;
+  font-weight: 500;
+}
+
+.order-tooltip-delivery.is-late {
+  color: #bd334b;
 }
 
 .order-milestone-tooltip time {
-  color: #ff4d5a;
-  font-size: 12px;
-}
-
-.order-tooltip p {
-  display: flex;
-  gap: 6px;
-  margin: 0;
-  line-height: 1.8;
-}
-
-.order-tooltip span {
-  width: 86px;
-  color: #8b9699;
-  text-align: right;
-}
-
-.order-tooltip hr {
-  border: 0;
-  border-top: 1px solid #edf1f1;
-  margin: 8px 0;
+  grid-column: 1 / -1;
+  color: #305bed;
 }
 </style>

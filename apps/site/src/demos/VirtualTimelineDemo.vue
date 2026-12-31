@@ -346,10 +346,7 @@ export default {
         },
         taskBar: {
           customLayout: this.renderTask,
-          tooltip: {
-            visible: true,
-            customLayout: this.renderTooltip
-          }
+          tooltip: { followCursor: false, showDelay: 100 }
         },
         grid: {
           backgroundColor: '#fff',
@@ -444,15 +441,6 @@ export default {
         <div class="virtual-task virtual-task--${escapeHtml(task.status || 'normal')}">
           <strong>${escapeHtml(task.title)}</strong>
           <span>${escapeHtml(task.subtitle)}</span>
-        </div>
-      `
-    },
-    renderTooltip({ task, row, startDate, endDate }) {
-      return `
-        <div class="virtual-tooltip">
-          <strong>${escapeHtml(task.title)}</strong>
-          <span>${escapeHtml(row && row.name)}</span>
-          <time>${startDate.toLocaleString()} - ${endDate.toLocaleString()}</time>
         </div>
       `
     }
@@ -652,17 +640,5 @@ export default {
   position: absolute;
   left: 4px;
   top: -1px;
-}
-
-.virtual-tooltip {
-  min-width: 240px;
-  display: grid;
-  gap: 4px;
-}
-
-.virtual-tooltip span,
-.virtual-tooltip time {
-  color: #66777e;
-  font-size: 12px;
 }
 </style>

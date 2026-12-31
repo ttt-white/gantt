@@ -136,10 +136,7 @@ export default {
         },
         taskBar: {
           customLayout: this.renderTask,
-          tooltip: {
-            visible: true,
-            customLayout: this.renderTooltip
-          }
+          tooltip: { followCursor: false, showDelay: 100 }
         },
         grid: {
           backgroundColor: '#fff',
@@ -245,14 +242,6 @@ export default {
           <span>${escapeHtml(task.subtitle)}</span>
         </div>
       `
-    },
-    renderTooltip({ task, startDate, endDate }) {
-      return `
-        <div class="auto-tooltip">
-          <strong>${escapeHtml(task.title)}</strong>
-          <span>${startDate.toLocaleString()} - ${endDate.toLocaleString()}</span>
-        </div>
-      `
     }
   }
 }
@@ -344,20 +333,5 @@ export default {
   position: absolute;
   left: 4px;
   top: -1px;
-}
-
-.auto-tooltip {
-  min-width: 220px;
-  display: grid;
-  gap: 6px;
-}
-
-.auto-tooltip strong {
-  color: #1d3440;
-}
-
-.auto-tooltip span {
-  color: #60727b;
-  font-size: 12px;
 }
 </style>

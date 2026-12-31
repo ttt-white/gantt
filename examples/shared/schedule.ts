@@ -26,7 +26,7 @@ export function createSchedule() {
       draggable: true,
       dragStep: 15 * 60 * 1000,
       offsetY: 13,
-      tooltip: true,
+      tooltip: { followCursor: false, showDelay: 100 },
       barStyle: { cornerRadius: 6, borderWidth: 0 }
     },
     records: [

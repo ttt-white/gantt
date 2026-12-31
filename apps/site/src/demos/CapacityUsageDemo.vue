@@ -94,6 +94,10 @@ function createDayItems(startDate, endDate) {
   return days
 }
 
+function capacityLevel(value) {
+  return value >= 90 ? 'is-danger' : value >= 60 ? 'is-warning' : 'is-normal'
+}
+
 function valueText(value) {
   return value ? `${Number(value).toFixed(2).replace(/\.00$/, '')}%` : '0%'
 }
@@ -240,7 +244,8 @@ export default {
           labelText: 'title',
           customLayout: this.renderCapacityCell,
           tooltip: {
-            visible: true,
+            followCursor: false,
+            showDelay: 100,
             customLayout: this.renderTooltip
           },
           onClick: ({ task }) => this.selectTask(task)
@@ -291,7 +296,7 @@ export default {
       const value = Number(task.usage || 0)
       const selected = this.selectedCell && this.selectedCell.id === task.id
       const barHeight = Math.max(0, Math.min(100, value))
-      const levelClass = value >= 90 ? 'is-danger' : value >= 60 ? 'is-warning' : 'is-normal'
+      const levelClass = capacityLevel(value)
       return `
         <div class="capacity-task${selected ? ' capacity-task--selected' : ''}${value > 0 ? ' capacity-task--active' : ''}">
           <span class="capacity-task-meter">
@@ -303,10 +308,11 @@ export default {
     },
     renderTooltip({ task }) {
       return `
-        <div class="capacity-tooltip">
+        <div class="capacity-tooltip ${capacityLevel(task.usage)}">
           <strong>${escapeHtml(task.title)}</strong>
           <span>${escapeHtml(task.dateKey)}</span>
-          <b>${escapeHtml(valueText(task.usage))}</b>
+          <span>工位负载率</span><b>${escapeHtml(valueText(task.usage))}</b>
+          <div class="capacity-tooltip-track"><i style="width:${Math.min(100, Math.max(0, Number(task.usage) || 0))}%"></i></div>
         </div>
       `
     }
@@ -460,23 +466,19 @@ export default {
 }
 
 .capacity-tooltip {
+  --level: #098165;
   display: grid;
-  gap: 4px;
-  min-width: 132px;
-  color: #344247;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+  width: 200px;
 }
 
-.capacity-tooltip strong {
-  font-size: 13px;
-}
-
-.capacity-tooltip span {
-  color: #68777b;
-  font-size: 12px;
-}
-
-.capacity-tooltip b {
-  color: #2ea51c;
-  font-size: 13px;
-}
+.capacity-tooltip.is-warning { --level: #a65c08; }
+.capacity-tooltip.is-danger { --level: #bd334b; }
+.capacity-tooltip strong { font-size: 15px; }
+.capacity-tooltip span { color: #596b86; font-size: 12px; }
+.capacity-tooltip b { text-align: right; color: var(--level); font-size: 15px; }
+.capacity-tooltip-track { grid-column: 1 / -1; height: 5px; background: #e9eef7; border-radius: 4px; }
+.capacity-tooltip-track i { display: block; height: 100%; border-radius: inherit; background: var(--level); }
 </style>

@@ -120,6 +120,7 @@ function compareDistributions(a, b) {
 }
 
 function createPlanTask(order, orderIndex) {
+  const percent = Number(order.progress) * 100
   return {
     id: order.id,
     type: 'plan',
@@ -131,7 +132,7 @@ function createPlanTask(order, orderIndex) {
     dispatchQuantity: order.dispatchQuantity,
     currentQuantity: order.currentQuantity,
     totalQuantity: order.totalQuantity,
-    progress: order.progress,
+    progress: order.progress != null && Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : undefined,
     startDate: normalizeDateTime(order.schedulingStartTime),
     endDate: normalizeDateTime(order.schedulingEndTime),
     offsetY: PLAN_OFFSET_Y,

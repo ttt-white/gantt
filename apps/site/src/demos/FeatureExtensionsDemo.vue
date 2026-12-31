@@ -127,6 +127,7 @@ export default {
   name: 'FeatureExtensionsDemo',
   data() {
     const records = createRecords()
+    const owners = new Map(records.flatMap(row => row.tasks.map(task => [task.id, row.owner])))
     return {
       gantt: shallowRef(null),
       query: '',
@@ -166,10 +167,12 @@ export default {
         },
         taskBar: {
           customLayout: this.renderTask,
-          tooltip: {
-            visible: true,
-            customLayout: this.renderTooltip
+          labelText: task => `${task.title} · ${task.subtitle}`,
+          subLabelText: task => {
+            const status = { ready: '待排产', running: '执行中', done: '已完成', warning: '预警', outside: '外协' }[task.status]
+            return [owners.get(task.id), status].filter(Boolean).join(' · ')
           },
+          tooltip: { followCursor: false, showDelay: 100 },
           onClick: ({ task, row }) => {
             this.message = `点击 ${row.name} / ${task.title}`
             this.gantt.setHighlight({ taskKeys: [task.id], rowKeys: [row.id] })
@@ -263,16 +266,6 @@ export default {
           <strong>${escapeHtml(task.title)}</strong>
           <span>${escapeHtml(task.subtitle)}</span>
           <i style="width:${progressWidth}%"></i>
-        </div>
-      `
-    },
-    renderTooltip({ task, row, startDate, endDate }) {
-      return `
-        <div class="extension-tooltip">
-          <strong>${escapeHtml(task.title)}</strong>
-          <span>${escapeHtml(row.name)} / ${escapeHtml(row.owner)}</span>
-          <span>${escapeHtml(startDate.toLocaleString())} - ${escapeHtml(endDate.toLocaleString())}</span>
-          <span>状态：${escapeHtml(task.status)}</span>
         </div>
       `
     }
@@ -452,12 +445,5 @@ export default {
 
 .extension-task--outside {
   background: #efe8ff;
-}
-
-.extension-tooltip {
-  min-width: 230px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 </style>

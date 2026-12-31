@@ -126,10 +126,7 @@ export default {
         },
         taskBar: {
           customLayout: this.renderTask,
-          tooltip: {
-            visible: true,
-            customLayout: this.renderTooltip
-          }
+          tooltip: { followCursor: false, showDelay: 100 }
         },
         dependency: {
           showLinks: true,
@@ -270,14 +267,6 @@ export default {
         <div class="link-task link-task--${escapeHtml(task.status || 'normal')}">
           <strong>${escapeHtml(task.title)}</strong>
           <span>${escapeHtml(task.subtitle)}</span>
-        </div>
-      `
-    },
-    renderTooltip({ task, row }) {
-      return `
-        <div class="link-tooltip">
-          <strong>${escapeHtml(task.title)}</strong>
-          <span>${escapeHtml(row && row.name)}</span>
         </div>
       `
     }
@@ -446,15 +435,5 @@ export default {
 
 .link-connector--out {
   color: #168dff;
-}
-
-.link-tooltip {
-  display: grid;
-  gap: 4px;
-}
-
-.link-tooltip span {
-  color: #66777e;
-  font-size: 12px;
 }
 </style>

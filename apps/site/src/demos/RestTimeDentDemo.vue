@@ -83,6 +83,7 @@ export default {
           scales: scaleOptions[0].value
         },
         taskBar: {
+          tooltip: { followCursor: false, showDelay: 100 },
           labelText: 'title',
           subLabelText: 'subtitle',
           // 返回 null 的任务会走内置默认 TaskBar；自定义任务读取 restTimeSegments 自己画凹槽。

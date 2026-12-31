@@ -335,17 +335,8 @@ const options = {
   taskBar: {
     draggable: ({ task }) => !task.locked && !task.logistics,
     dragStep: 15 * 60 * 1000,
-    tooltip: {
-      visible: true,
-      offsetX: 12,
-      offsetY: 12,
-      customLayout: ({ task, startDate, endDate }) => `
-        <div class="task-tooltip">
-          <strong>${task.title}</strong>
-          <span>${startDate.toLocaleString()} - ${endDate.toLocaleString()}</span>
-        </div>
-      `
-    },
+    tooltip: { followCursor: false, showDelay: 100 },
+    milestoneTooltip: { followCursor: false, showDelay: 100 },
     onClick: ({ task, row }) => {
       console.log('click', task, row)
     },
@@ -755,31 +746,39 @@ renderCell: ({ value }) => `
 
 ### tooltip
 
-```js
-taskBar: {
-  tooltip: false
-}
-```
+`taskBar.tooltip` 和 `taskBar.milestoneTooltip` 默认都为 `false`，可独立设为 `true` 或传入配置对象。任务提示显示标题、副标题、资源、起止时间和经过时长。跨日时分别标注两个日期，提供 `progressField` 对应的数值时显示进度条。里程碑提示显示节点标题和时间。
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `visible` | `true` | 设为 `false` 时保留对象配置并暂停显示 |
+| `followCursor` | `true` | 水平跟随指针。设为 `false` 时对齐任务条可见部分的中心，并按窗口空间调整位置 |
+| `showDelay` | `0` | 显示前的等待时间，单位为毫秒。快速移出会取消显示 |
+| `offsetX` | 跟随时 `12`，固定时 `0` | 水平偏移量，单位为像素 |
+| `offsetY` | `12` | 提示框与任务条上边缘或下边缘的间距，单位为像素 |
+| `className` | `''` | 外层元素的附加类名。提示框挂载在 `document.body` 下，请使用全局样式 |
+| `customLayout` | `null` | 自定义渲染函数。任务使用 `GanttTaskBarEventContext`，里程碑使用 `GanttMilestoneCustomLayoutContext` |
+
+移出任务、滚动图表、按下鼠标或按 `Esc` 会关闭提示。下面的示例将提示固定在任务条旁，并用 `textContent` 显示来自业务数据的标题。
 
 ```js
-taskBar: {
-  tooltip: true
-}
-```
-
-```js
-taskBar: {
-  tooltip: {
-    visible: true,
-    className: 'my-tooltip',
-    offsetX: 12,
-    offsetY: 12,
-    showDelay: 0,
-    customLayout: ({ task, startDate, endDate }) => `
-      <div>${task.title} ${startDate.toLocaleString()} - ${endDate.toLocaleString()}</div>
-    `
+chart.setOptions({
+  taskBar: {
+    tooltip: {
+      followCursor: false,
+      showDelay: 100,
+      className: 'my-tooltip',
+      customLayout: ({ task, startDate, endDate }) => {
+        const content = document.createElement('div')
+        const title = document.createElement('strong')
+        title.textContent = task.title
+        const range = document.createElement('div')
+        range.textContent = `${startDate.toLocaleString()} – ${endDate.toLocaleString()}`
+        content.append(title, range)
+        return content
+      }
+    }
   }
-}
+})
 ```
 
 ### dependency

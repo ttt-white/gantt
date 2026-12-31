@@ -78,6 +78,7 @@ export default {
           scales: scaleOptions.find(scale => scale.key === '15m').value
         },
         taskBar: {
+          tooltip: { followCursor: false, showDelay: 100 },
           labelText: 'title',
           subLabelText: 'subtitle',
           barStyle: {

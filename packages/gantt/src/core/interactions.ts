@@ -64,7 +64,7 @@ export function bindDelegatedTaskInteractions(gantt: any, svg: SVGElement) {
     gantt.showTaskTooltip(task, event)
   }
   const onMouseMove = (event: any) => {
-    if (!gantt.hoveredTaskNode && !taskNodeFromEvent(event)) return
+    if (!gantt.hoveredTaskNode || !gantt.activeTooltip) return
     gantt.positionTaskTooltip(event)
   }
   const onMouseOut = (event: any) => {

@@ -22,6 +22,7 @@ const operations: [number, string, number, number, number?][] = [
 const at = (day: number, hour = 0) => new Date(2026, 5, 23 + day, 0, hour * 60)
 const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' })
 const time = (value: Date) => value.toTimeString().slice(0, 5)
+const statusLabels = { done: '已完成', active: '进行中', waiting: '待开始' }
 const hint = '拖动任务调整排程，点击查看工序依赖'
 
 function makeDay(day: number, rowCount: number) {
@@ -96,7 +97,9 @@ export function mountBoard(root: HTMLElement, home: boolean) {
         verticalLine: { lineColor: '#e9edf5' }, horizontalLine: { lineColor: '#e9edf5' }
       },
       taskBar: {
-        offsetY: 12, draggable: true, dragStep: 15 * 60 * 1000, tooltip: true,
+        offsetY: 12, draggable: true, dragStep: 15 * 60 * 1000,
+        subLabelText: task => statusLabels[task.status as keyof typeof statusLabels],
+        tooltip: { followCursor: false, showDelay: 100, className: 'board-tooltip' },
         customLayout: ({ task }) => `<div class="operation ${task.status} ${week ? 'compact' : ''}">${week ? '' : task.title}</div>`,
         onClick: showTask, onDragEnd: showTask
       },

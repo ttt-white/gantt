@@ -79,10 +79,7 @@ export default {
           customLayout: this.renderTask,
           draggable: ({ task }) => task.locked !== true,
           dragStep: 15 * 60 * 1000,
-          tooltip: {
-            visible: true,
-            customLayout: this.renderTooltip
-          },
+          tooltip: { visible: true, followCursor: false, showDelay: 100 },
           onClick: ({ task }) => this.addEvent(`点击 ${task.title}`),
           onContextMenu: ({ task }) => this.addEvent(`右键 ${task.title}`),
           onMouseEnter: ({ task }) => this.addEvent(`移入 ${task.title}`),
@@ -160,15 +157,6 @@ export default {
           <span>${escapeHtml(task.subtitle)}</span>
           <button data-vg-no-drag type="button">查看</button>
           ${progressBar}
-        </div>
-      `
-    },
-    renderTooltip({ task, row, startDate, endDate }) {
-      return `
-        <div class="interaction-tooltip">
-          <strong>${escapeHtml(task.title)}</strong>
-          <span>${escapeHtml(row && row.name)} / ${escapeHtml(task.subtitle)}</span>
-          <time>${escapeHtml(formatTime(startDate))} - ${escapeHtml(formatTime(endDate))}</time>
         </div>
       `
     }
@@ -312,22 +300,5 @@ export default {
   bottom: 0;
   height: 4px;
   background: #40c51b;
-}
-
-.interaction-tooltip {
-  display: grid;
-  gap: 4px;
-  min-width: 180px;
-  color: #344247;
-}
-
-.interaction-tooltip strong {
-  font-size: 13px;
-}
-
-.interaction-tooltip span,
-.interaction-tooltip time {
-  color: #68777b;
-  font-size: 12px;
 }
 </style>

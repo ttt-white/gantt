@@ -54,6 +54,7 @@ export default {
           scales: scaleOptions['2h']
         },
         taskBar: {
+          tooltip: { followCursor: false, showDelay: 100 },
           offsetY: 12,
           labelText: 'title',
           subLabelText: 'subtitle',

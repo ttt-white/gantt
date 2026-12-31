@@ -232,10 +232,8 @@ export default {
             }
           },
           customLayout: this.renderTask,
-          tooltip: {
-            visible: true,
-            customLayout: this.renderTooltip
-          }
+          subLabelText: task => ({ hot: '热点', sparse: '稀疏', normal: '普通' })[task.status],
+          tooltip: { followCursor: false, showDelay: 100 }
         },
         records: createRecords(denseRows, durationDays)
       }
@@ -271,18 +269,8 @@ export default {
     },
     renderTask({ task }) {
       return `
-        <div class="dense-task dense-task--${escapeHtml(task.status || 'normal')}" title="${escapeHtml(task.title)}">
+        <div class="dense-task dense-task--${escapeHtml(task.status || 'normal')}">
           <span>${escapeHtml(task.title)}</span>
-        </div>
-      `
-    },
-    renderTooltip({ taskRecord }) {
-      return `
-        <div class="dense-tooltip">
-          <strong>${escapeHtml(taskRecord.title)}</strong>
-          <span>开始：${escapeHtml(taskRecord.startDate)}</span>
-          <span>结束：${escapeHtml(taskRecord.endDate)}</span>
-          <span>状态：${escapeHtml(taskRecord.status || 'normal')}</span>
         </div>
       `
     }
@@ -389,29 +377,5 @@ export default {
 
 .dense-task span {
   white-space: nowrap;
-}
-
-.dense-tooltip {
-  min-width: 220px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid #cfe1df;
-  border-radius: 4px;
-  background: #fff;
-  color: #33474d;
-  box-shadow: 0 10px 26px rgba(30, 54, 59, 0.14);
-  font-size: 12px;
-}
-
-.dense-tooltip strong {
-  color: #173b3f;
-  font-size: 13px;
-}
-
-.dense-tooltip span {
-  color: #5f7378;
-  line-height: 1.4;
 }
 </style>

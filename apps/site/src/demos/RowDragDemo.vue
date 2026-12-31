@@ -171,6 +171,7 @@ export default {
           ]
         },
         taskBar: {
+          tooltip: { followCursor: false, showDelay: 100 },
           customLayout: this.renderTask,
           barStyle: { minSize: 4 }
         },

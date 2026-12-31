@@ -73,15 +73,6 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;')
 }
 
-function formatTooltipDate(date) {
-  const value = date instanceof Date ? date : new Date(date)
-  const month = String(value.getMonth() + 1).padStart(2, '0')
-  const day = String(value.getDate()).padStart(2, '0')
-  const hour = String(value.getHours()).padStart(2, '0')
-  const minute = String(value.getMinutes()).padStart(2, '0')
-  return `${month}-${day} ${hour}:${minute}`
-}
-
 export default {
   name: 'WorkOrderStatusDemo',
   data() {
@@ -115,10 +106,15 @@ export default {
           customLayout: this.renderTask,
           draggable: ({ task }) => !task.logistics && !task.parentAggregate,
           dragStep: 5 * 60 * 1000,
-          tooltip: {
-            visible: true,
-            customLayout: this.renderTaskTooltip
+          labelText: task => task.logistics ? (task.lane === 'load' ? '上料物流单' : '下料物流单') : task.title,
+          subLabelText: task => {
+            if (task.logistics) return { done: '已完成', running: '执行中', waiting: '待执行' }[task.status.split('-')[1]]
+            const status = task.completed ? '已完成' : {
+              'progress-normal': '进度正常', 'not-started': '未开启', 'slight-delay': '轻微滞后', 'severe-delay': '严重滞后'
+            }[task.workStatus]
+            return [task.subtitle, status].filter(Boolean).join(' · ')
           },
+          tooltip: { followCursor: false, showDelay: 100 },
           lanes: [
             { key: 'plan', offset: 8, height: 58 },
             { key: 'load', offset: 70, height: 6 },
@@ -351,15 +347,6 @@ export default {
           <div class="work-task-title">${escapeHtml(task.title)}</div>
           <div class="work-task-meta">${escapeHtml(task.subtitle)}${progressText}</div>
           ${progressBar}
-        </div>
-      `
-    },
-    renderTaskTooltip({ task, row, startDate, endDate }) {
-      return `
-        <div class="work-tooltip">
-          <strong>${escapeHtml(task.title)}</strong>
-          <span>${escapeHtml(row && row.name)} / ${escapeHtml(task.subtitle)}</span>
-          <time>${escapeHtml(formatTooltipDate(startDate))} - ${escapeHtml(formatTooltipDate(endDate))}</time>
         </div>
       `
     }

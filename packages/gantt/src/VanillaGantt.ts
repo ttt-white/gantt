@@ -46,12 +46,13 @@ import {
   renderTimelineUnit as renderTimelineUnitNode
 } from './core/timelineRenderer'
 import { getVirtualRowWindow, getVirtualWindow, renderedEntriesInWindow, shouldRefreshVirtualRows, shouldRefreshVirtualWindow } from './core/virtualScroll'
+import { milestoneTooltipContent, taskTooltipContent } from './core/tooltipContent'
 import { HOUR } from './utils/constants'
 import { attrs, el, svgEl } from './utils/dom'
 import { mergeOptions } from './utils/options'
 import { alignToFlex, applyTableHeaderStyle } from './utils/style'
 import { toKeyList } from './utils/list'
-import { formatDateTime, formatLocalDateTime, toTime } from './utils/time'
+import { formatLocalDateTime, toTime } from './utils/time'
 
 export default class VanillaGantt {
   [key: string]: any
@@ -335,7 +336,6 @@ export default class VanillaGantt {
   }
 
   cleanup() {
-    this.hideTaskTooltip()
     if (this.virtualRenderFrame) {
       cancelAnimationFrame(this.virtualRenderFrame)
       this.virtualRenderFrame = null
@@ -365,6 +365,7 @@ export default class VanillaGantt {
   }
 
   cleanupVirtualContent() {
+    this.hideTaskTooltip()
     this.cancelBodyRenderSlice()
     this.taskMeasureFrames.forEach(frame => cancelAnimationFrame(frame))
     this.taskMeasureFrames = []
@@ -2279,30 +2280,15 @@ export default class VanillaGantt {
     return hideMeasuredTaskTooltip(this)
   }
 
-  renderDefaultTaskTooltip(payload) {
-    const root = el('div', 'vg-tooltip-default')
-    const title = el('div', 'vg-tooltip-title')
-    title.textContent = this.taskLabel(payload.task, this.taskBar.labelText)
-    const time = el('div', 'vg-tooltip-time')
-    time.textContent = `${formatDateTime(payload.startDate)} - ${formatDateTime(payload.endDate)}`
-    root.append(title, time)
-    const subtitle = this.taskLabel(payload.task, this.taskBar.subLabelText)
-    if (subtitle) {
-      const meta = el('div', 'vg-tooltip-meta')
-      meta.textContent = subtitle
-      root.append(meta)
-    }
-    return root
+  renderDefaultTaskTooltip(payload: GanttTaskBarCustomLayoutContext) {
+    return taskTooltipContent(payload,
+      this.taskLabel(payload.task, this.taskBar.labelText),
+      this.taskLabel(payload.task, this.taskBar.subLabelText),
+      this.taskStatus(payload.task))
   }
 
-  renderDefaultMilestoneTooltip(payload) {
-    const root = el('div', 'vg-tooltip-default')
-    const title = el('div', 'vg-tooltip-title')
-    title.textContent = payload.milestone.title || '里程碑'
-    const time = el('div', 'vg-tooltip-time')
-    time.textContent = formatDateTime(payload.date)
-    root.append(title, time)
-    return root
+  renderDefaultMilestoneTooltip(payload: GanttMilestoneCustomLayoutContext) {
+    return milestoneTooltipContent(payload)
   }
 
   createTaskPayload(task, extra: Partial<GanttTaskBarCustomLayoutContext> = {}) {
@@ -2610,8 +2596,8 @@ export default class VanillaGantt {
 
   taskLabel(task, label) {
     if (!label) return ''
-    if (typeof label === 'function') return label(task)
-    return task[label] === undefined ? String(label) : String(task[label])
+    const value = typeof label === 'function' ? label(task) : task[label]
+    return String(value ?? '')
   }
 
   taskStyle(task, index = task.__renderIndex ?? task.__sourceIndex ?? 0) {
