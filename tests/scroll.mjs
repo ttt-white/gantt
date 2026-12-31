@@ -31,6 +31,13 @@ export async function checkVirtualScroll(page) {
     chart.scrollToTask(2499, { highlight: false })
     await frames()
     const silentJump = Boolean(el.querySelector('[data-task-key="2499"]'))
+    const originalLeft = chart.scrollLeft
+    chart.setOptions({ timelineHeader: { scales: [{ unit: 'hour', step: 1, colWidth: 136 }] } })
+    await frames()
+    const zoomed = scroll.scrollLeft === originalLeft * 2 && Boolean(el.querySelector('[data-task-key="2499"]'))
+    chart.setOptions({ timelineHeader: { scales: [{ unit: 'hour', step: 1, colWidth: 68 }] } })
+    await frames()
+    const restored = scroll.scrollLeft === originalLeft && chart.scrollLeft === originalLeft
     chart.scrollToTask(2499)
     await frames()
     const last = Boolean(el.querySelector('[data-task-key="2499"]'))
@@ -51,7 +58,7 @@ export async function checkVirtualScroll(page) {
     const first = Boolean(el.querySelector('[data-task-key="0"]'))
     counts.push(el.querySelectorAll('.vg-row').length)
     chart.destroy()
-    return { counts, moved, first, last, rowJump, silentJump, filtered, offsets, sideOffset, children: el.childElementCount }
+    return { counts, moved, first, last, zoomed, restored, rowJump, silentJump, filtered, offsets, sideOffset, children: el.childElementCount }
   })
   assert.ok(result.counts.every(count => count > 0 && count < 20))
   assert.equal(result.moved, 'Row 3')
@@ -60,6 +67,8 @@ export async function checkVirtualScroll(page) {
   assert.equal(result.filtered, true, 'filtering must clamp both axes of an inferred timeline')
   assert.deepEqual(result.offsets, [0, 0])
   assert.equal(result.sideOffset, 0, 'row labels must align after records shrink')
+  assert.equal(result.zoomed, true, 'zooming must preserve the visible start time')
+  assert.equal(result.restored, true, 'changing the scale back must restore the scroll offset')
   assert.equal(result.last, true)
   assert.equal(result.first, true)
   assert.equal(result.children, 0)

@@ -121,10 +121,15 @@ export default class VanillaGantt {
     const previousOptions = this.options
     const previousRecords = previousOptions.records
     const previousHeaderHeight = this.headerHeight
+    const previousScale = options.timelineHeader && this.scrollLeft ? this.pxPerMs : 0
     const previousScrollbarAlwaysVisible = (previousOptions.scrollbar || {}).alwaysVisible
     const change = this.classifyOptionPatch(options)
     const nextOptions = mergeOptions(this.options, options)
     this.options = nextOptions
+    // Preserve the time at the left edge when zooming an existing range.
+    if (previousScale && previousScale !== this.pxPerMs && previousOptions.minDate === nextOptions.minDate) {
+      this.scrollLeft = Math.round(this.scrollLeft * this.pxPerMs / previousScale)
+    }
     if (change.dependencyChanged) invalidateDependencySnapshot(this)
     if (change.timelineChanged) this.timelineUnitsCache = null
     if (options.records || options.taskBar) {
@@ -314,10 +319,8 @@ export default class VanillaGantt {
     }
     if (this.scrollEl) {
       const maxLeft = Math.max(0, this.chartWidth - this.scrollEl.clientWidth)
-      if (this.scrollLeft > maxLeft) {
-        this.scrollLeft = maxLeft
-        this.scrollEl.scrollLeft = maxLeft
-      }
+      this.scrollLeft = Math.min(this.scrollLeft, maxLeft)
+      if (this.scrollEl.scrollLeft !== this.scrollLeft) this.scrollEl.scrollLeft = this.scrollLeft
     }
     this.activeVirtualWindow = this.virtualWindow
     if (this.timelineStage) this.timelineStage.style.transform = `translate3d(-${this.scrollLeft}px, 0, 0)`

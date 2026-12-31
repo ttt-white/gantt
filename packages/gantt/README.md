@@ -146,7 +146,9 @@ const options = {
 
 ## 时间轴刻度
 
-时间轴由 `timelineHeader.scales` 决定，数组里每一项就是一行刻度。比如 15 分钟刻度只显示两行：天 + 15 分钟。
+时间轴由 `timelineHeader.scales` 决定，数组里每一项就是一行刻度。例如，15 分钟刻度可以只显示天和 15 分钟两行。
+
+在起始日期不变时，使用 `setOptions` 切换刻度或调整列宽，会尽量保持视口左侧的时间。到达时间轴末端时，位置会按可滚动范围调整。
 
 ```js
 function formatMinute({ startDate }) {
