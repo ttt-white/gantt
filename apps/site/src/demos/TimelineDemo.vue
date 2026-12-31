@@ -63,7 +63,7 @@ export default {
       scaleOptions,
       gantt: shallowRef(null),
       options: {
-        minDate: '2026-03-30T06:00',
+        minDate: '2026-03-30T08:00',
         maxDate: '2026-04-02T06:00',
         rowHeight: 68,
         taskListTable: {

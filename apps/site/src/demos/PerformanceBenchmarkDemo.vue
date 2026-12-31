@@ -186,7 +186,7 @@ export default {
   methods: {
     createOptions(rowCount, linkCount, scaleKey) {
       return {
-        minDate: '2026-01-01T00:00',
+        minDate: '2026-01-01T08:00',
         maxDate: '2029-01-01T00:00',
         rowHeight: 62,
         taskListTable: {

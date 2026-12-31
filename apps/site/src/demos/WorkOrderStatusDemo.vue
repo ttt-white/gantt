@@ -32,7 +32,7 @@
           <i
             class="legend-swatch"
             :class="item.className"
-            :style="{ background: item.color, borderColor: item.borderColor }"
+            :style="{ backgroundColor: item.color, borderColor: item.borderColor }"
           ></i>
           <span>{{ item.label }}</span>
         </div>
@@ -405,40 +405,46 @@ export default {
 
 .legend {
   display: grid;
-  grid-template-columns: 210px 230px;
-  gap: 22px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 12px 14px;
   border: 1px solid #dfe8e8;
   border-bottom: 0;
   background: #fff;
 }
 
+.legend section {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+
 .legend h3 {
-  margin-bottom: 8px;
-  color: #7a8588;
-  font-size: 14px;
+  margin: 0;
+  color: #435576;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .legend-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 24px;
+  gap: 6px;
+  min-height: 20px;
   color: #586367;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .legend-swatch {
-  width: 20px;
-  height: 16px;
+  width: 16px;
+  height: 13px;
+  border-radius: 3px;
   border: 2px solid transparent;
 }
 
 .legend-dot {
   width: 10px;
   height: 10px;
-  margin-left: 5px;
   border-radius: 50%;
 }
 

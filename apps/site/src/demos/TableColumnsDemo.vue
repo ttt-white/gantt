@@ -36,6 +36,7 @@ export default {
         minDate: '2026-03-30T00:00:00',
         maxDate: '2026-04-01T00:00:00',
         rowHeight: 72,
+        taskHeight: 48,
         taskListTable: {
           tableWidth: 'auto',
           minTableWidth: 260,
@@ -96,6 +97,7 @@ export default {
           ]
         },
         taskBar: {
+          offsetY: 12,
           labelText: 'title',
           subLabelText: 'subtitle',
           barStyle: ({ taskRecord }) => ({

@@ -50,28 +50,7 @@
               <button id="copy" data-copy class="install" aria-label="复制安装命令"><span aria-hidden="true">$</span><code>npm i @wimi/gantt</code><i data-icon="copy"></i></button>
             </div>
           </section>
-          <section class="board" aria-label="可交互排产示例">
-            <div class="board-tools">
-              <h2><i data-icon="schedule"></i>生产排程</h2>
-              <div class="day-controls">
-                <button aria-label="上一天" data-step="-1"><i data-icon="left"></i></button>
-                <time></time>
-                <button aria-label="下一天" data-step="1"><i data-icon="right"></i></button>
-              </div>
-              <div class="view-tools">
-                <button id="reset" title="重置排程" aria-label="重置排程"><i data-icon="reset"></i></button>
-                <div role="group" aria-label="时间范围" class="segments">
-                  <button data-mode="day" aria-pressed="true">日视图</button>
-                  <button data-mode="week" aria-pressed="false">周视图</button>
-                </div>
-              </div>
-            </div>
-            <div id="preview"></div>
-            <div class="board-foot">
-              <div class="legend-items"><span class="done">已完成</span><span class="active">进行中</span><span class="waiting">待开始</span></div>
-              <span class="board-hint" role="status">拖动任务调整排程，点击查看工序依赖</span>
-            </div>
-          </section>
+          <div id="examples"></div>
           <section class="integrations">
             <h2>快速接入</h2>
             <div id="integration-links"></div>
@@ -79,6 +58,30 @@
           <footer class="site-footer"><span>Wimi Gantt</span><a href="#/options">配置文档 <i data-icon="arrow"></i></a></footer>
         </div>
       </div>
+    </template>
+    <template id="board">
+      <section class="board" aria-label="可交互排产示例">
+        <div class="board-tools">
+          <h2><i data-icon="schedule"></i>生产排程</h2>
+          <div class="day-controls">
+            <button aria-label="上一天" data-step="-1"><i data-icon="left"></i></button>
+            <time></time>
+            <button aria-label="下一天" data-step="1"><i data-icon="right"></i></button>
+          </div>
+          <div class="view-tools">
+            <button id="reset" title="重置排程" aria-label="重置排程"><i data-icon="reset"></i></button>
+            <div role="group" aria-label="时间范围" class="segments">
+              <button data-mode="day" aria-pressed="true">日视图</button>
+              <button data-mode="week" aria-pressed="false">周视图</button>
+            </div>
+          </div>
+        </div>
+        <div id="preview"></div>
+        <div class="board-foot">
+          <div class="legend-items"><span class="done">已完成</span><span class="active">进行中</span><span class="waiting">待开始</span></div>
+          <span class="board-hint" role="status">拖动任务调整排程，点击查看工序依赖</span>
+        </div>
+      </section>
     </template>
     <noscript>请启用 JavaScript 以体验交互式排产甘特图。</noscript>
     <script type="module" src="/src/main.ts"></script>

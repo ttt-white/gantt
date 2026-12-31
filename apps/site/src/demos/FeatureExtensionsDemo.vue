@@ -135,7 +135,7 @@ export default {
       records,
       message: '筛选、定位和高亮扩展 API',
       options: {
-        minDate: '2026-04-06T00:00:00',
+        minDate: '2026-04-06T06:00:00',
         maxDate: '2026-04-08T06:00:00',
         rowHeight: 70,
         taskListTable: {

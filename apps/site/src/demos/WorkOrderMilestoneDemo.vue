@@ -313,7 +313,10 @@ export default {
 
 .milestone-summary {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 4px 16px;
   color: #6b777a;
   font-size: 12px;
 }

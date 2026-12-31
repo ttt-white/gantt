@@ -43,6 +43,12 @@ chart.setOptions({ rowHeight: 64 })
 | [React](https://ttt-white.github.io/gantt/#/react) | [useRef 和 useEffect](examples/react/src/App.tsx) | `pnpm dev:react` |
 | [Vue 3](https://ttt-white.github.io/gantt/#/vue3) | [组合式 API](examples/vue3/src/App.vue) | `pnpm dev:vue3` |
 
+## 体验排产示例
+
+在[首页](https://ttt-white.github.io/gantt/)或[示例库](https://ttt-white.github.io/gantt/#/examples)的左侧按分类选择场景，右侧即可操作对应的排产图。手机上用图表上方的下拉菜单切换。默认的生产排程支持日视图、周视图、拖动任务和查看工序依赖。
+
+每个示例都可以通过地址栏分享和刷新，例如[基础示例](https://ttt-white.github.io/gantt/#/basic)和[拖拽连线](https://ttt-white.github.io/gantt/#/link-create)。切换示例会销毁上一张图，重新打开时使用初始数据。
+
 ## 查阅文档
 
 在官网按 `/`、`Ctrl K` 或 `⌘ K` 搜索章节、字段和示例。支持完整路径或多个关键词，例如 `taskBar.dragStep` 和 `任务条 拖拽`。用方向键选择，回车打开，Esc 关闭。手机上点顶部搜索图标，或点章节名打开本页目录。

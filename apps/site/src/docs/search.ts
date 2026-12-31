@@ -28,6 +28,7 @@ for (const chapter of chapters) {
     }
   }
 }
+add('生产排程', '综合示例 · 拖动任务调整排程，点击查看工序依赖。', '#/examples', 'schedule', '排产 示例库')
 for (const [id, title, description] of integrations) add(title, `接入示例 · ${description}`, `#/${id}`, 'code', id)
 for (const [id, title, , description] of demos) add(title, `功能示例 · ${description}`, `#/${id}`, 'schedule', id)
 

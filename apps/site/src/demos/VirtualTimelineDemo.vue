@@ -55,7 +55,7 @@
 </template>
 
 <script>
-import { shallowRef } from 'vue'
+import { markRaw, shallowRef } from 'vue'
 import { VanillaGantt } from '@wimi/gantt'
 
 function escapeHtml(value) {
@@ -134,9 +134,9 @@ function makeAutoTreeRecords() {
           name: '热处理炉 1',
           owner: '多计划',
           tasks: [
-            ...planTasks('virtual-auto-furnace-1', 1, 10, '2026-03-30T02:00:00', '2026-03-30T10:00:00', '#51c7bd'),
-            ...planTasks('virtual-auto-furnace-1', 2, 82, '2026-03-30T11:00:00', '2026-03-31T06:00:00', '#f0a23a'),
-            ...planTasks('virtual-auto-furnace-1', 3, 154, '2026-03-31T07:00:00', '2026-04-01T20:00:00', '#7c8cff')
+            ...planTasks('virtual-auto-furnace-1', 1, 10, '2026-01-01T00:30:00', '2026-01-01T10:00:00', '#51c7bd'),
+            ...planTasks('virtual-auto-furnace-1', 2, 82, '2026-01-01T11:00:00', '2026-01-02T06:00:00', '#f0a23a'),
+            ...planTasks('virtual-auto-furnace-1', 3, 154, '2026-01-02T07:00:00', '2026-01-03T20:00:00', '#7c8cff')
           ]
         },
         {
@@ -144,8 +144,8 @@ function makeAutoTreeRecords() {
           name: '热处理炉 2',
           owner: '双计划',
           tasks: [
-            ...planTasks('virtual-auto-furnace-2', 1, 10, '2026-03-30T00:30:00', '2026-03-30T08:30:00', '#51c7bd'),
-            ...planTasks('virtual-auto-furnace-2', 2, 82, '2026-03-30T09:30:00', '2026-03-31T13:30:00', '#f0a23a')
+            ...planTasks('virtual-auto-furnace-2', 1, 10, '2026-01-01T02:00:00', '2026-01-01T08:30:00', '#51c7bd'),
+            ...planTasks('virtual-auto-furnace-2', 2, 82, '2026-01-01T09:30:00', '2026-01-02T13:30:00', '#f0a23a')
           ]
         },
         {
@@ -153,7 +153,7 @@ function makeAutoTreeRecords() {
           name: '热处理炉 3',
           owner: '单计划',
           tasks: [
-            ...planTasks('virtual-auto-furnace-3', 1, 10, '2026-03-30T04:00:00', '2026-03-31T01:00:00', '#51c7bd')
+            ...planTasks('virtual-auto-furnace-3', 1, 10, '2026-01-01T04:00:00', '2026-01-02T01:00:00', '#51c7bd')
           ]
         }
       ]
@@ -170,8 +170,8 @@ function makeAutoTreeRecords() {
           name: '外协线 1',
           owner: '双计划',
           tasks: [
-            ...planTasks('virtual-auto-outside-1', 1, 10, '2026-03-30T05:00:00', '2026-03-30T22:00:00', '#7c8cff'),
-            ...planTasks('virtual-auto-outside-1', 2, 82, '2026-03-31T01:00:00', '2026-04-01T10:00:00', '#f0a23a')
+            ...planTasks('virtual-auto-outside-1', 1, 10, '2026-01-01T05:00:00', '2026-01-01T22:00:00', '#7c8cff'),
+            ...planTasks('virtual-auto-outside-1', 2, 82, '2026-01-02T01:00:00', '2026-01-03T10:00:00', '#f0a23a')
           ]
         }
       ]
@@ -301,7 +301,7 @@ const scaleOptions = [
 export default {
   name: 'VirtualTimelineDemo',
   data() {
-    const records = [...makeAutoTreeRecords(), ...makeRecords(10000)]
+    const records = markRaw([...makeAutoTreeRecords(), ...makeRecords(10000)])
     return {
       gantt: shallowRef(null),
       virtualEnabled: true,
@@ -381,10 +381,14 @@ export default {
       const scale = this.scaleOptions.find(item => item.key === value)
       if (!scale) return
       this.options.timelineHeader.scales = scale.value
-      this.syncGantt()
+      this.gantt?.setOptions({ timelineHeader: this.options.timelineHeader })
     },
-    'options.minDate': 'syncGantt',
-    'options.maxDate': 'syncGantt'
+    'options.minDate'(minDate) {
+      this.gantt?.setOptions({ minDate })
+    },
+    'options.maxDate'(maxDate) {
+      this.gantt?.setOptions({ maxDate })
+    }
   },
   mounted() {
     this.gantt = new VanillaGantt(this.$refs.gantt, this.options)
@@ -404,12 +408,12 @@ export default {
         dragRenderDelay: 80,
         dragRenderMaxWait: 260
       }
-      this.syncGantt()
+      this.gantt?.setOptions({ scrollbar: this.options.scrollbar })
     },
     applyRowCount() {
       const count = Math.max(1, Math.min(50000, Number(this.rowCount) || 1))
       this.rowCount = count
-      this.options.records = [...makeAutoTreeRecords(), ...makeRecords(count)]
+      this.options.records = markRaw([...makeAutoTreeRecords(), ...makeRecords(count)])
       this.syncGantt()
     },
     renderLoading() {

@@ -2,7 +2,8 @@ import { VanillaGantt, type GanttTaskBarCustomLayoutContext, type VanillaGanttOp
 import { icon, type Icon } from './icons'
 
 const resources: [Icon, string][] = [
-  ['layers', '激光切割机'], ['drill', '数控加工中心'], ['flame', '热处理炉'], ['box', '装配工作站'], ['scan', '质量检测台']
+  ['layers', '激光切割机'], ['drill', '数控加工中心'], ['flame', '热处理炉'], ['box', '装配工作站'], ['scan', '质量检测台'],
+  ['layers', '液压冲床'], ['bolt', '焊接工作站'], ['sliders', '表面处理线'], ['box', '包装工作站']
 ]
 
 // The final field is the preceding operation in the same production run.
@@ -11,7 +12,11 @@ const operations: [number, string, number, number, number?][] = [
   [3, '壳体组装', 16, 18, 2], [4, '成品检测', 18.5, 20, 3],
   [0, '支架切割', 11.5, 14.5], [1, '支架钻孔', 15, 17.5, 5], [2, '支架回火', 18, 20, 6],
   [2, '轴套退火', 8.5, 11], [3, '轴套装配', 11.5, 14, 8], [4, '精度检验', 14.5, 16.5, 9],
-  [0, '面板冲裁', 16, 19], [3, '底座装配', 8, 10], [4, '外观检查', 10.5, 12.5, 12]
+  [0, '面板冲裁', 16, 19], [3, '底座装配', 8, 10], [4, '外观检查', 10.5, 12.5, 12],
+  [5, '定位板冲压', 8.5, 11.5], [6, '定位板焊接', 12, 14, 14], [7, '定位板喷涂', 14.5, 17, 15], [8, '定位板装箱', 17.5, 20, 16],
+  [5, '托盘成型', 13, 15], [6, '托盘焊接', 15.5, 18, 18], [7, '托盘抛光', 18.5, 20, 19],
+  [6, '边框点焊', 8, 10], [7, '边框喷涂', 10.5, 13, 21], [8, '边框装箱', 13.5, 16.5, 22],
+  [5, '底板冲孔', 16, 19.5], [8, '配件装袋', 9.5, 11.5]
 ]
 
 const at = (day: number, hour = 0) => new Date(2026, 5, 23 + day, 0, hour * 60)
@@ -19,15 +24,16 @@ const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' })
 const time = (value: Date) => value.toTimeString().slice(0, 5)
 const hint = '拖动任务调整排程，点击查看工序依赖'
 
-function makeDay(day: number) {
+function makeDay(day: number, rowCount: number) {
   return operations.map(([row, title, from, to, previous], index) => ({
     row, id: `${day}-${index}`, title, startDate: at(day, from), endDate: at(day, to),
     status: to <= 12 ? 'done' : from < 12 ? 'active' : 'waiting',
     height: 36, previous: previous === undefined ? null : `${day}-${previous}`
-  }))
+  })).filter(task => task.row < rowCount)
 }
 
-export function mountBoard(root: HTMLElement) {
+export function mountBoard(root: HTMLElement, home: boolean) {
+  const rows = home ? resources.slice(0, 5) : resources
   const container = root.querySelector<HTMLElement>('#preview')!
   const label = root.querySelector('time')!
   const detail = root.querySelector<HTMLElement>('.board-hint')!
@@ -43,7 +49,7 @@ export function mountBoard(root: HTMLElement) {
     detail.textContent = `${task.title} · ${date.format(startDate)} ${time(startDate)} – ${time(endDate)}`
   }
 
-  const resourceWidth = () => width < 650 ? 120 : 182
+  const resourceWidth = () => width < 690 ? 124 : width < 800 ? 146 : 172
 
   function resourceTable(tableWidth: number): VanillaGanttOptions['taskListTable'] {
     return {
@@ -59,7 +65,7 @@ export function mountBoard(root: HTMLElement) {
     return {
       scales: [{
         unit: week ? 'day' : 'hour', step: 1, rowHeight: 42,
-        colWidth: Math.max(week ? 130 : 70, (width - tableWidth) / (week ? 7 : 12)),
+        colWidth: Math.max(week ? 84 : 50, (width - tableWidth) / (week ? 7 : 12)),
         format: ({ startDate }) => week ? date.format(startDate) : time(startDate)
       }]
     }
@@ -68,7 +74,7 @@ export function mountBoard(root: HTMLElement) {
   function draw() {
     const count = week ? 7 : 1
     const tasks = Array.from({ length: count }, (_, i) => {
-      if (!days.has(day + i)) days.set(day + i, makeDay(day + i))
+      if (!days.has(day + i)) days.set(day + i, makeDay(day + i, rows.length))
       return days.get(day + i)!
     }).flat()
     label.textContent = week ? `${date.format(at(day))} – ${date.format(at(day + 6))}` :
@@ -80,7 +86,7 @@ export function mountBoard(root: HTMLElement) {
     modes.forEach(button => button.setAttribute('aria-pressed', String(week === (button.dataset.mode === 'week'))))
     const tableWidth = resourceWidth()
     const options: VanillaGanttOptions = {
-      records: resources.map(([symbol, name], id) => ({ id, name, symbol, tasks: tasks.filter(task => task.row === id) })),
+      records: rows.map(([symbol, name], id) => ({ id, name, symbol, tasks: tasks.filter(task => task.row === id) })),
       minDate: at(day, week ? 0 : 8), maxDate: at(day + count - 1, week ? 24 : 20),
       rowHeight: 60,
       taskListTable: resourceTable(tableWidth),

@@ -40,25 +40,27 @@ export default {
       scaleKey: '2h',
       gantt: shallowRef(null),
       options: {
-        minDate: '2026-03-30T00:00:00',
+        minDate: '2026-03-30T06:00:00',
         maxDate: '2026-04-01T00:00:00',
-        rowHeight: 68,
+        rowHeight: 74,
+        taskHeight: 50,
         taskListTable: {
-          tableWidth: 180,
+          tableWidth: 120,
           columns: [
-            { field: 'name', title: '资源', width: 180, tree: true }
+            { field: 'name', title: '资源', width: 120, tree: true }
           ]
         },
         timelineHeader: {
           scales: scaleOptions['2h']
         },
         taskBar: {
+          offsetY: 12,
           labelText: 'title',
           subLabelText: 'subtitle',
           barStyle: {
-            barColor: '#bfe7ff',
-            completedBarColor: '#40c51b',
-            cornerRadius: 2
+            barColor: '#dce9ff',
+            completedBarColor: '#4577f4',
+            cornerRadius: 6
           }
         },
         records: [

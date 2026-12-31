@@ -74,7 +74,7 @@ function formatHour({ startDate }) {
 }
 
 function formatMinute({ startDate }) {
-  return `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`
+  return pad(startDate.getMinutes())
 }
 
 function escapeHtml(value) {
@@ -255,7 +255,8 @@ export default {
       if (!this.gantt || !this.gantt.scrollEl) return
       this.gantt.scrollEl.scrollTop = 0
       const hotX = this.gantt.timeToX ? this.gantt.timeToX(HOT_START) : 0
-      this.gantt.scrollEl.scrollLeft = Math.max(0, hotX - 240)
+      const lead = Math.min(240, this.gantt.scrollEl.clientWidth / 4)
+      this.gantt.scrollEl.scrollLeft = Math.max(0, hotX - lead)
     },
     handleRenderMetric(payload) {
       this.metric = {
