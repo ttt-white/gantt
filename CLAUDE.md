@@ -1,90 +1,41 @@
-# CLAUDE.md
+# Wimi Gantt 开发指南
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+## 目录与依赖边界
 
-## 仓库结构
+- `packages/gantt` 是唯一公开的 npm 包。核心代码用原生 TypeScript、SVG 和 DOM 编写。保持零运行时依赖，公开 API 同步维护 `types/index.d.ts` 和包内 README。
+- `apps/site` 是 Vite 站点。首页用原生 DOM 挂载排产图。`src/catalog.ts` 定义哈希路由，`src/main.ts` 按需加载框架与示例，在页面切换前销毁上一个实例。
+- `examples/react` 与 `examples/vue3` 可独立运行，也向官网导出 `mount(container)` 和清理回调。共用数据和样式位于 `examples/shared`。
+- 所有使用方通过 `@wimi/gantt` 和 `@wimi/gantt/style.css` 读取发布入口。修改库源码后重新构建核心包。构建产物由 Git 忽略。
 
-这是一个双层仓库:
+## 命令
 
-- **根目录** 是一个 Vue 2 (`@vue/cli-service`) 演示站点,用于展示甘特图组件的各种用法。每个用法对应 `src/views/*Demo.vue` 一个页面,在 `src/router.js` 注册为 hash 路由。
-- **`packages/gantt`** 是真正的核心库 `@wimi/gantt`:一个**不依赖任何框架**的 TypeScript 甘特图组件,基于 SVG + `foreignObject` 渲染,用 Vite library mode 打包。它是独立的 TS 工程,不依赖外层 Vue。
+在根目录使用 `package.json` 固定版本的 pnpm，所有项目共用根锁文件。
 
-### 关键:演示站点消费的是构建产物,不是源码
-
-演示站点通过 `src/lib/index.js` 引入库:
-
-```js
-import '../../packages/gantt/dist/VanillaGantt.css'
-export { default, VanillaGantt } from '../../packages/gantt/dist/VanillaGantt.es.js'
+```sh
+pnpm install --frozen-lockfile
+pnpm dev                 # 核心包与官网
+pnpm dev:react           # React 独立示例
+pnpm dev:vue3            # Vue 3 独立示例
+pnpm build:gantt         # 重新生成核心产物
+pnpm check               # 构建、类型、API、产物、单元和安装测试
+pnpm exec playwright install --only-shell chromium
+pnpm test:browser        # 运行前先完成所有项目构建
+pnpm benchmark:gantt     # 使用相同浏览器对比构建产物
 ```
 
-各 demo 页面统一写 `import { VanillaGantt } from '../lib'`。这意味着**修改 `packages/gantt/src` 后,必须先重新打包库,演示站点才能看到变化**。`dist/` 被 gitignore,不进版本库。
+## 核心架构
 
-## 常用命令
+`VanillaGantt` 负责生命周期、配置更新和交互调度。`utils/options.ts` 将传入配置与 `config/defaultOptions.ts` 中的默认值合并。用户可通过 `setOptions` 局部更新，在容器卸载前调用 `destroy()`。
 
-库的改动(绝大多数功能开发在这里):
+- `core/rowIndex.ts` 构建行树、筛选结果、时间边界和任务索引，按起始时间排序后通过二分查找筛选可见任务。保留原始数组的顺序和任务位置，供事件回调与拖拽回写使用。
+- `core/virtualScroll.ts` 分别计算时间和行窗口。`virtualScroll.enabled` 启用虚拟渲染，`rowEnabled` 控制行虚拟化。滚动超过缓冲区阈值后刷新对应窗口。
+- `core/renderSnapshot.ts` 每次渲染计算可见行、任务、折叠汇总、连接线、里程碑和背景区间。绘制阶段复用快照和 `core/taskLayout.ts` 生成的几何数据，避免逐任务扫描全量数据。
+- `core/dependency.ts` 规范化连接线并构建邻接表。点击任务时广度优先遍历关联网络。`core/dependencyState.ts` 管理缓存失效。
+- `core/bodyRenderer.ts` 和 `core/timelineRenderer.ts` 分别绘制主体与时间轴。`core/interactions.ts` 处理事件，`core/measurements.ts` 管理测量和提示层。
 
-```bash
-# 改完 packages/gantt/src 后必须重新打包,demo 才生效
-npm run build:gantt
-# 等价于 npm --prefix packages/gantt run build
-```
+## 渲染约定
 
-演示站点:
-
-```bash
-npm run serve        # 本地开发服务器
-npm run build        # 仅打包演示站点(不重新打包库)
-npm run build:site   # 先打包库再打包站点(发布站点用)
-npm run lint         # ESLint(eslint-plugin-vue),仅作用于根目录 demo
-```
-
-库本身没有独立的 lint / test 脚本,只有 `vite build`。`tsconfig.json` 设了 `noEmit` 且 `strict: false`,类型仅做编辑期检查,不参与产物。
-
-典型工作流:改 `packages/gantt/src` → `npm run build:gantt` → `npm run serve` 验证。
-
-## 核心库架构 (`packages/gantt/src`)
-
-整个库导出**单个类** `VanillaGantt`(`VanillaGantt.ts`,约 3700 行,是绝大部分逻辑所在)。对外 API 极简:
-
-```js
-const gantt = new VanillaGantt(container, options)
-gantt.setOptions(partialOptions)  // 增量合并并重渲染
-gantt.destroy()
-```
-
-`options` 是唯一的配置入口,完整字段说明见 `packages/gantt/README.md`(非常详尽,改配置相关功能前先读它)。`mergeOptions`(`utils/options.ts`)负责把传入 options 与 `config/defaultOptions.ts` 的默认值深合并。
-
-### 渲染快照模式 (`core/renderSnapshot.ts`)
-
-这是理解性能设计的核心。一次 body SVG 渲染开始时调用 `buildRenderSnapshot(gantt)` **一次性**计算出该帧需要的所有派生数据:可见行 `renderedRowEntries`、可见任务 `visibleTasks`、父节点聚合任务条 `parentTimelineTasks`、`taskLayoutByKey`(每个任务的 x/y/宽高布局)、可见连接线、连接邻接关系、可见里程碑、背景区间等。后续 `appendGrid` / `renderTask` / `appendLink` 等都从这一份 snapshot 读,避免把原本是 getter 的派生数据在一帧内反复重算(历史包袱见 `PERFORMANCE_PLAN.md`)。
-
-修改渲染逻辑时:**不要在渲染过程中重新扫描 records 计算布局**,应扩展 snapshot 并从中读取。
-
-### 双向虚拟滚动 (`core/virtualScroll.ts`)
-
-x 轴(时间)和 y 轴(行)各自独立虚拟化,由 `options.virtualScroll` 控制(`enabled` 控横向、`rowEnabled` 控纵向)。
-
-- `getVirtualWindow` / `getVirtualRowWindow` 计算当前视口 + buffer 对应的渲染窗口。
-- `renderedEntriesInWindow` 用二分查找在已排序的行 metrics 中定位窗口内的行。
-- `shouldRefreshVirtualWindow` / `shouldRefreshVirtualRows` 判断滚动距离是否超过阈值,超过才重建窗口和重渲染,避免每次滚动都重算。
-
-### 依赖连接线 (`core/dependency.ts`)
-
-`buildDependencySnapshot` 把 `options.dependency.links` 规范化:`from`/`to` 支持单值或数组,展开成成对的归一化 link,并构建 `linkAdjacencyByTaskKey`(任务 key → 相邻任务 key 列表)用于 O(1) 查邻接。`linkNetworkByTask` 用 BFS 从某个任务出发遍历邻接表,得到整条关联网络——点击任务高亮整条链路就靠它。默认 `showLinks: false`,只在点击任务时显示其所在网络。
-
-### 其他模块
-
-- `core/taskLayout.ts`:把任务的时间/泳道换算成 SVG 坐标(`timeToX`、`taskY`、`durationWidth` 等几何方法挂在主类上)。
-- `utils/time.ts`:时间解析与刻度相关(`toTime`、`formatDateTime`)。
-- `utils/dom.ts`:`el` / `svgEl` / `attrs` 创建 DOM/SVG 节点的小工具。
-- `utils/style.ts`:时间轴、表头样式应用。
-- `types/internal.ts`:内部快照、窗口、布局等类型。
-
-## 约定与注意点
-
-- 库内部所有 `customLayout` / `renderHeader` / `renderCell` 可返回 `Node | string | { rootContainer } | null`,推荐返回**模板字符串**(内部用 `<template>` 解析)。
-- 自定义模板中阻止默认交互用 data 属性:`data-vg-toggle`(树展开按钮)、`data-vg-no-drag`(任务条内不触发拖拽)、`data-vg-row-drag-handle`(行拖拽手柄)。
-- 拖拽结束后组件会把新的开始/结束时间**写回原始 task 对象**,字段名由 `taskBar.startDateField` / `endDateField` 决定。
-- 大量自定义 task 时优先给行/任务显式 `height` 或用 `rowHeight: 'auto'`,减少 `foreignObject` 测量开销。
-- 全局指令(`CLAUDE.md` 用户级):用中文回复;写完代码要校验有无警告/报错并修复。
+- `customLayout`、`renderHeader` 和 `renderCell` 支持 DOM 节点、HTML 字符串、`{ rootContainer }` 或空值。展示外部输入时优先使用节点与 `textContent`。
+- `data-vg-toggle` 控制树展开，`data-vg-no-drag` 禁用局部拖拽，`data-vg-row-drag-handle` 标识行拖拽手柄。
+- 拖拽结束后按 `taskBar.startDateField` 和 `endDateField` 写回原始任务。编辑业务数据时使用事件中的 `sourceTask`。
+- 密集排程可显式设置行高或任务高度，减少 `foreignObject` 测量开销。性能优化需要保留可复现的测试数据和基准结果。

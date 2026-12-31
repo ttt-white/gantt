@@ -1,0 +1,21 @@
+{
+  "name": "@wimi/example-vue3",
+  "private": true,
+  "type": "module",
+  "exports": "./src/mount.ts",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@wimi/gantt": "workspace:*",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "typescript": "~6.0.3",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "vue-tsc": "^3.4.5"
+  }
+}

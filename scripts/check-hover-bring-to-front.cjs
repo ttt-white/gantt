@@ -11,7 +11,7 @@ const types = read('packages/gantt/types/index.d.ts')
 const interactions = read('packages/gantt/src/core/interactions.ts')
 const measurements = read('packages/gantt/src/core/measurements.ts')
 const ganttClass = read('packages/gantt/src/VanillaGantt.ts')
-const distributionDemo = read('src/views/WorkOrderDistributionDemo.vue')
+const distributionDemo = read('apps/site/src/demos/WorkOrderDistributionDemo.vue')
 
 assert.match(defaultOptions, /hoverBringToFront:\s*false/, 'taskBar.hoverBringToFront defaults to false')
 assert.match(defaultOptions, /showDelay:\s*0/, 'tooltip showDelay defaults to 0')

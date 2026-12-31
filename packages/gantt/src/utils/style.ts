@@ -1,4 +1,6 @@
-export function applyTableHeaderStyle(node, style = {}) {
+import type { GanttTableHeaderStyle, GanttTimelineHeaderStyle } from '../../types/index'
+
+export function applyTableHeaderStyle(node: HTMLElement, style: GanttTableHeaderStyle = {}) {
   if (!style) return
   if (style.backgroundColor) node.style.background = style.backgroundColor
   if (style.color) node.style.color = style.color
@@ -6,7 +8,7 @@ export function applyTableHeaderStyle(node, style = {}) {
   if (style.fontWeight) node.style.fontWeight = style.fontWeight
 }
 
-export function applyTimelineStyle(node, style = {}) {
+export function applyTimelineStyle(node: HTMLElement, style: GanttTimelineHeaderStyle = {}) {
   if (style.backgroundColor) node.style.background = style.backgroundColor
   if (style.color) node.style.color = style.color
   if (style.fontSize) node.style.fontSize = `${style.fontSize}px`
@@ -14,7 +16,7 @@ export function applyTimelineStyle(node, style = {}) {
   if (style.textAlign) node.style.justifyContent = alignToFlex(style.textAlign)
 }
 
-export function applyTimelineStyleToContent(content, style = {}) {
+export function applyTimelineStyleToContent(content, style: GanttTimelineHeaderStyle = {}) {
   if (!style || !Object.keys(style).length) return
   const target = content.nodeType === 11 ? content.firstElementChild : content
   if (target instanceof HTMLElement) {

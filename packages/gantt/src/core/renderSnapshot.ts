@@ -1,4 +1,4 @@
-import type { RenderSnapshot, VirtualRowWindow, VirtualWindow } from '../types/internal'
+import type { RenderSnapshot, VirtualWindow } from '../types/internal'
 import { toTime } from '../utils/time'
 
 export function buildRenderSnapshot(gantt: any): RenderSnapshot {
@@ -10,7 +10,7 @@ export function buildRenderSnapshot(gantt: any): RenderSnapshot {
   const visibleRowIds = renderedRows.reduce((ids, row) => {
     ids[gantt.recordKey(row)] = true
     return ids
-  }, {})
+  }, Object.create(null))
   const rowLines = renderedRowEntries.map(({ row, bottom }) => ({ key: gantt.recordKey(row), y: bottom }))
   const visibleTasks = collectVisibleTasks(gantt, renderedRowEntries, xWindow)
   const parentTimelineTasks = collectParentTimelineTasks(gantt, renderedRowEntries, xWindow)
@@ -27,7 +27,7 @@ export function buildRenderSnapshot(gantt: any): RenderSnapshot {
     map[link.from] = true
     map[link.to] = true
     return map
-  }, {})
+  }, Object.create(null))
   const visibleMilestones = collectVisibleMilestones(gantt, visibleTasks, xWindow)
   const baseUnits = gantt.baseUnits
   const majorUnits = gantt.majorUnits
@@ -67,19 +67,17 @@ export function buildRenderSnapshot(gantt: any): RenderSnapshot {
 
 export function collectVisibleTasks(gantt: any, renderedRowEntries: any[], xWindow: VirtualWindow) {
   const tasks = []
-  const tasksField = gantt.taskBar.tasksField
+  let visibleIndex = 0
   renderedRowEntries.forEach(({ row, top }) => {
     if (row.children) return
     const rowKey = gantt.recordKey(row)
-    const rowTasks = gantt.tasksInWindow
-      ? gantt.tasksInWindow(rowKey, xWindow)
-      : (Array.isArray(row[tasksField]) ? row[tasksField] : [])
+    const rowTasks = gantt.tasksInWindow(rowKey, xWindow)
     if (gantt.denseRenderOptions) {
-      collectVisibleTasksForDenseRender(gantt, row, top, rowTasks, xWindow, tasks, rowKey)
+      collectVisibleTasksForDenseRender(gantt, row, top, rowTasks, tasks, rowKey, visibleIndex)
+      visibleIndex += rowTasks.length
       return
     }
     rowTasks.forEach(task => {
-      if (!gantt.overlapsWindowRange(gantt.taskStart(task), gantt.taskEnd(task), xWindow)) return
       tasks.push({
         ...task,
         __rowId: rowKey,
@@ -96,15 +94,20 @@ function collectVisibleTasksForDenseRender(
   row: Record<string, any>,
   top: number,
   rowTasks: Record<string, any>[],
-  xWindow: VirtualWindow,
   tasks: Record<string, any>[],
-  rowKey: string | number
+  rowKey: string | number,
+  visibleIndex: number
 ) {
-  const groups: Record<string, any> = {}
+  const groups = new Map<string, any>()
+  const start = gantt.startTime
+  const scale = gantt.pxPerMs
+  const minWidth = gantt.taskMinWidth
 
-  rowTasks.forEach(task => {
-    if (!gantt.overlapsWindowRange(gantt.taskStart(task), gantt.taskEnd(task), xWindow)) return
-    if (!gantt.shouldDenseRenderTask(task)) {
+  rowTasks.forEach((task, index) => {
+    const startTime = task.__startTime
+    const endTime = task.__endTime
+    const width = Math.max(minWidth, (endTime - startTime) * scale)
+    if (!gantt.shouldDenseRenderTask(task, width)) {
       tasks.push({
         ...task,
         __rowId: rowKey,
@@ -114,18 +117,16 @@ function collectVisibleTasksForDenseRender(
       return
     }
 
-    const style = gantt.denseTaskStyle(task, row)
+    const style = gantt.denseTaskStyle(task, row, visibleIndex + index)
     const groupKey = `${rowKey}::${style.fill}::${style.opacity}::${style.className || ''}::${style.shape || 'rect'}`
-    const startTime = toTime(gantt.taskStart(task))
-    const endTime = toTime(gantt.taskEnd(task))
-    const x = gantt.timeToX(startTime)
+    const x = (startTime - start) * scale
     const y = top + gantt.taskOffsetY(task)
-    const width = gantt.durationWidth(startTime, endTime)
-    const height = gantt.taskRenderHeight(task)
+    const height = style.height
 
-    if (!groups[groupKey]) {
-      groups[groupKey] = {
-        [gantt.options.taskKeyField]: `__dense_${rowKey}_${Object.keys(groups).length}`,
+    let group = groups.get(groupKey)
+    if (!group) {
+      group = {
+        [gantt.options.taskKeyField]: `__dense_${rowKey}_${groups.size}`,
         [gantt.taskBar.startDateField]: startTime,
         [gantt.taskBar.endDateField]: endTime,
         [gantt.taskBar.statusField]: gantt.taskStatus(task),
@@ -143,9 +144,8 @@ function collectVisibleTasksForDenseRender(
         height,
         offsetY: y - top
       }
+      groups.set(groupKey, group)
     }
-
-    const group = groups[groupKey]
     group[gantt.taskBar.startDateField] = Math.min(group[gantt.taskBar.startDateField], startTime)
     group[gantt.taskBar.endDateField] = Math.max(group[gantt.taskBar.endDateField], endTime)
     group.__denseGroup.entries.push({
@@ -157,9 +157,7 @@ function collectVisibleTasksForDenseRender(
     group.__denseGroup.count += 1
   })
 
-  Object.keys(groups).forEach(key => {
-    tasks.push(groups[key])
-  })
+  groups.forEach(group => tasks.push(group))
 }
 
 export function collectParentTimelineTasks(gantt: any, renderedRowEntries: any[], xWindow: VirtualWindow) {
@@ -167,27 +165,29 @@ export function collectParentTimelineTasks(gantt: any, renderedRowEntries: any[]
   renderedRowEntries.forEach(({ row, top }) => {
     if (!row.children || gantt.isExpanded(row)) return
     const descendantIds = gantt.rowMetrics.descendantKeysByRowId[gantt.recordKey(row)] || []
-    const childTasks = []
-    descendantIds.forEach(recordKey => {
-      ;(gantt.rowMetrics.tasksByRowId[recordKey] || []).forEach(task => {
-        if (!gantt.isPrimaryTask(task)) return
-        if (!gantt.overlapsWindowRange(gantt.taskStart(task), gantt.taskEnd(task), xWindow)) return
-        childTasks.push(task)
-      })
-    })
-    const primaryTasks = childTasks.filter(task => {
-      return task.__rowId !== undefined &&
-        gantt.isPrimaryTask(task) &&
-        gantt.overlapsWindowRange(gantt.taskStart(task), gantt.taskEnd(task), xWindow)
-    })
+    let start = Infinity
+    let end = -Infinity
+    let progressTotal = 0
+    let progressCount = 0
+    const primaryTasks = []
+    // Keep source order for the aggregate status. Avoid spreading unbounded
+    // task arrays into Math.min/max, which fails for large collapsed groups.
+    for (const recordKey of descendantIds) {
+      for (const task of gantt.rowMetrics.tasksByRowId[recordKey] || []) {
+        if (!(task.__endTime > xWindow.timeStart && task.__startTime < xWindow.timeEnd)) continue
+        if (!gantt.isPrimaryTask(task)) continue
+        primaryTasks.push(task)
+        start = Math.min(start, task.__startTime)
+        end = Math.max(end, task.__endTime)
+        const value = gantt.taskProgress(task)
+        if (value !== undefined) {
+          progressTotal += value
+          progressCount++
+        }
+      }
+    }
     if (!primaryTasks.length) return
-
-    const start = Math.min(...primaryTasks.map(task => toTime(gantt.taskStart(task))))
-    const end = Math.max(...primaryTasks.map(task => toTime(gantt.taskEnd(task))))
-    const progressTasks = primaryTasks.filter(task => gantt.taskProgress(task) !== undefined)
-    const progress = progressTasks.length
-      ? Math.round(progressTasks.reduce((total, task) => total + gantt.taskProgress(task), 0) / progressTasks.length)
-      : undefined
+    const progress = progressCount ? Math.round(progressTotal / progressCount) : undefined
 
     tasks.push({
       [gantt.options.taskKeyField]: `${gantt.recordKey(row)}__aggregate`,

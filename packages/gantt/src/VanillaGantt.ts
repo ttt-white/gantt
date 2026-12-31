@@ -28,7 +28,16 @@ import {
   bindMilestoneInteractions as bindMilestoneEvents,
   bindTaskInteractions as bindTaskEvents
 } from './core/interactions'
-import { buildRenderSnapshot } from './core/renderSnapshot'
+import {
+  buildRenderSnapshot, collectParentTimelineTasks, collectVisibleMilestones, collectVisibleTasks,
+  collectBackgroundShades, collectVisibleBackgroundRanges, collectVisibleRowBackgroundRanges
+} from './core/renderSnapshot'
+import { buildRowIndex, tasksInWindow, type RowIndex } from './core/rowIndex'
+import type { GanttKey, VirtualWindow } from './types/internal'
+import type {
+  GanttLineStyle, GanttMilestoneCustomLayoutContext, GanttScrollToOptions, GanttTaskBarCustomLayoutContext,
+  GanttTaskLink, VanillaGanttOptions
+} from '../types/index'
 import { clearTaskLayerPatchCache } from './core/renderLayers'
 import { createTaskLayoutByKey, getTaskLayout } from './core/taskLayout'
 import {
@@ -47,14 +56,14 @@ import { formatDateTime, formatLocalDateTime, toTime } from './utils/time'
 export default class VanillaGantt {
   [key: string]: any
 
-  constructor(container: string | HTMLElement, options: Record<string, any> = {}) {
+  constructor(container: string | HTMLElement, options: VanillaGanttOptions = {}) {
     this.container = typeof container === 'string' ? document.querySelector(container) : container
     if (!this.container) {
       throw new Error('VanillaGantt requires a valid container.')
     }
 
     this.options = mergeOptions(DEFAULT_OPTIONS, options)
-    this.expandedRows = {}
+    this.expandedRows = Object.create(null)
     this.scrollTop = 0
     this.scrollLeft = 0
     this.disposers = []
@@ -108,7 +117,7 @@ export default class VanillaGantt {
     this.render()
   }
 
-  setOptions(options = {}) {
+  setOptions(options: VanillaGanttOptions = {}) {
     const previousOptions = this.options
     const previousRecords = previousOptions.records
     const previousHeaderHeight = this.headerHeight
@@ -176,7 +185,7 @@ export default class VanillaGantt {
     }
   }
 
-  classifyOptionPatch(options = {}) {
+  classifyOptionPatch(options: VanillaGanttOptions = {}) {
     const keys = Object.keys(options || {})
     const hasOnly = allowed => keys.length > 0 && keys.every(key => allowed.includes(key))
     const tablePatch = options.taskListTable || {}
@@ -236,8 +245,8 @@ export default class VanillaGantt {
 
   canPatchRecordsOnly(change, previousHeaderHeight) {
     return change.onlyRecords &&
-      this.options.minDate &&
-      this.options.maxDate &&
+      this.options.minDate != null && this.options.minDate !== '' &&
+      this.options.maxDate != null && this.options.maxDate !== '' &&
       previousHeaderHeight === this.headerHeight &&
       this.rootEl &&
       this.leftBodyInner &&
@@ -269,7 +278,6 @@ export default class VanillaGantt {
   }
 
   refreshRecordsLayout() {
-    this.activeVirtualRowWindow = this.virtualRowWindow
     if (this.bodyStage) {
       this.bodyStage.style.height = `${this.bodyHeight}px`
     }
@@ -281,21 +289,21 @@ export default class VanillaGantt {
       if (this.scrollTop > maxTop) {
         this.scrollTop = maxTop
         this.scrollEl.scrollTop = maxTop
+        this.leftBodyInner.style.transform = `translate3d(0, -${maxTop}px, 0)`
       }
     }
+    this.activeVirtualRowWindow = this.virtualRowWindow
     this.renderLeftBodyContent()
     this.renderBodySvgContent()
     if (this.customScrollbarUpdater) this.customScrollbarUpdater(true)
   }
 
   refreshTimeRangeLayout() {
-    this.activeVirtualWindow = this.virtualWindow
     if (this.timelineViewport && this.timelineHeader.backgroundColor) {
       this.timelineViewport.style.background = this.timelineHeader.backgroundColor
     }
     if (this.timelineStage) {
       this.timelineStage.style.width = `${this.chartWidth}px`
-      this.timelineStage.style.transform = `translate3d(-${this.scrollLeft}px, 0, 0)`
     }
     if (this.timelineSvg && this.timelineHeader.backgroundColor) {
       this.timelineSvg.style.background = this.timelineHeader.backgroundColor
@@ -311,6 +319,8 @@ export default class VanillaGantt {
         this.scrollEl.scrollLeft = maxLeft
       }
     }
+    this.activeVirtualWindow = this.virtualWindow
+    if (this.timelineStage) this.timelineStage.style.transform = `translate3d(-${this.scrollLeft}px, 0, 0)`
     this.renderTimelineSvgContent()
     this.renderBodySvgContent()
     if (this.customScrollbarUpdater) this.customScrollbarUpdater(true)
@@ -386,177 +396,15 @@ export default class VanillaGantt {
   }
 
   buildRowCache() {
-    const flatRows = []
-    const visibleRows = []
-    const rowById = {}
-    const visibleEntryById = {}
-    const tasksByRowId = {}
-    const rawTasksByRowId = {}
-    const sortedTasksByRowId = {}
-    const maxTaskDurationByRowId = {}
-    const descendantKeysByRowId = {}
-    const allTasks = []
-    const tasksField = this.taskBar.tasksField
-    const filterActive = this.isFilterActive
-    const visibleRowKeySet = {}
-    const includeRowTasksOnMatch = this.filterIncludeRowTasksOnMatch
-
-    const walkFlatRecord = (record, level = 0) => {
-      const recordKey = this.recordKey(record)
-      const normalized = { ...record, __recordKey: recordKey, level }
-      flatRows.push(normalized)
-      rowById[recordKey] = normalized
-
-      const rowTasks = Array.isArray(record[tasksField])
-        ? record[tasksField].map(task => ({
-          ...task,
-          __rowId: recordKey,
-          __rowRecord: normalized,
-          __startTime: toTime(this.taskStart(task)),
-          __endTime: toTime(this.taskEnd(task))
-        }))
-        : []
-      rawTasksByRowId[recordKey] = rowTasks
-
-      const descendants = []
-      ;(record.children || []).forEach(child => {
-        const childKey = this.recordKey(child)
-        descendants.push(childKey)
-        const childDescendants = walkFlatRecord(child, level + 1)
-        childDescendants.forEach(key => descendants.push(key))
-      })
-      descendantKeysByRowId[recordKey] = descendants
-      return descendants
-    }
-
-    const rebuildTaskIndexes = row => {
-      const recordKey = this.recordKey(row)
-      const rowTasks = tasksByRowId[recordKey] || []
-      sortedTasksByRowId[recordKey] = rowTasks.slice().sort((left, right) => {
-        const leftStart = Number.isFinite(left.__startTime) ? left.__startTime : Number.POSITIVE_INFINITY
-        const rightStart = Number.isFinite(right.__startTime) ? right.__startTime : Number.POSITIVE_INFINITY
-        return leftStart - rightStart
-      })
-      maxTaskDurationByRowId[recordKey] = rowTasks.reduce((maxDuration, task) => {
-        if (!Number.isFinite(task.__startTime) || !Number.isFinite(task.__endTime)) return maxDuration
-        return Math.max(maxDuration, Math.max(0, task.__endTime - task.__startTime))
-      }, 0)
-      rowTasks.forEach(task => allTasks.push(task))
-    }
-
-    const evaluateVisibility = record => {
-      const recordKey = this.recordKey(record)
-      const normalized = rowById[recordKey]
-      const rowTasks = rawTasksByRowId[recordKey] || []
-      const matchingTasks = filterActive
-        ? rowTasks.filter(task => this.matchesTaskFilter(task, normalized))
-        : rowTasks
-      const rowMatched = filterActive ? this.matchesRowFilter(normalized) : false
-      let childVisible = false
-      ;(record.children || []).forEach(child => {
-        childVisible = evaluateVisibility(child) || childVisible
-      })
-
-      const visible = !filterActive || rowMatched || matchingTasks.length > 0 || childVisible
-      if (visible) visibleRowKeySet[recordKey] = true
-
-      normalized.__filterMatched = filterActive && rowMatched
-      normalized.__taskFilterMatched = filterActive && matchingTasks.length > 0
-      rowTasks.forEach(task => {
-        task.__filterMatched = filterActive && matchingTasks.includes(task)
-      })
-      tasksByRowId[recordKey] = !filterActive || (rowMatched && includeRowTasksOnMatch)
-        ? rowTasks
-        : matchingTasks
-
-      return visible
-    }
-
-    const walkFlat = (items, level = 0) => {
-      items.forEach(record => {
-        walkFlatRecord(record, level)
-      })
-    }
-
-    const walkVisible = (items, level = 0) => {
-      items.forEach(record => {
-        const recordKey = this.recordKey(record)
-        if (filterActive && !visibleRowKeySet[recordKey]) return
-        const normalized = rowById[recordKey] || { ...record, __recordKey: recordKey, level }
-        normalized.level = level
-        visibleRows.push(normalized)
-        if (record.children && this.isExpanded(normalized)) {
-          walkVisible(record.children, level + 1)
-        }
-      })
-    }
-
-    walkFlat(this.options.records)
-    this.options.records.forEach(record => evaluateVisibility(record))
-    flatRows.forEach(row => rebuildTaskIndexes(row))
-    walkVisible(this.options.records)
-
-    let top = 0
-    const visibleRowEntries = visibleRows.map(row => {
-      const height = this.rowHeight(row)
-      const entry = {
-        row,
-        top,
-        bottom: top + height,
-        height
-      }
-      top += height
-      visibleEntryById[this.recordKey(row)] = entry
-      return entry
-    })
-
-    return {
-      flatRows,
-      visibleRows,
-      visibleRowEntries,
-      visibleEntryById,
-      rowById,
-      tasksByRowId,
-      sortedTasksByRowId,
-      maxTaskDurationByRowId,
-      descendantKeysByRowId,
-      allTasks,
-      bodyHeight: top
-    }
+    return buildRowIndex(this)
   }
 
   renderedEntriesInWindow(window) {
     return renderedEntriesInWindow(this, window)
   }
 
-  tasksInWindow(rowKey, window) {
-    const tasks = this.rowMetrics.sortedTasksByRowId[rowKey] || []
-    if (!tasks.length) return tasks
-
-    const maxDuration = this.rowMetrics.maxTaskDurationByRowId[rowKey] || 0
-    const startIndex = this.lowerBoundTaskStart(tasks, window.timeStart - maxDuration)
-    const endIndex = this.lowerBoundTaskStart(tasks, window.timeEnd)
-    const result = []
-    for (let index = startIndex; index < endIndex; index += 1) {
-      const task = tasks[index]
-      if (!Number.isFinite(task.__startTime) || !Number.isFinite(task.__endTime)) continue
-      if (task.__endTime > window.timeStart && task.__startTime < window.timeEnd) {
-        result.push(task)
-      }
-    }
-    return result
-  }
-
-  lowerBoundTaskStart(tasks, time) {
-    let low = 0
-    let high = tasks.length
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2)
-      const startTime = Number.isFinite(tasks[mid].__startTime) ? tasks[mid].__startTime : Number.POSITIVE_INFINITY
-      if (startTime < time) low = mid + 1
-      else high = mid
-    }
-    return low
+  tasksInWindow(rowKey: GanttKey, window: VirtualWindow) {
+    return tasksInWindow(this.rowMetrics, rowKey, window)
   }
 
   setFilter(filter = null) {
@@ -575,7 +423,7 @@ export default class VanillaGantt {
     this.setOptions({ highlight: null })
   }
 
-  scrollToRow(rowKey, options = {}) {
+  scrollToRow(rowKey: GanttKey, options: GanttScrollToOptions = {}) {
     if (!this.scrollEl) return false
     const entry = this.rowMetrics.visibleEntryById[rowKey]
     if (!entry) return false
@@ -584,12 +432,12 @@ export default class VanillaGantt {
     const viewportHeight = this.verticalViewportHeight
     const nextTop = this.scrollOffsetForAlign(entry.top, entry.bottom, viewportHeight, align, this.scrollTop)
     const maxTop = Math.max(0, this.bodyHeight - viewportHeight)
-    this.scrollTop = this.clampValue(nextTop, 0, maxTop)
-    this.scrollEl.scrollTop = this.scrollTop
+    this.scrollEl.scrollTop = this.clampValue(nextTop, 0, maxTop)
+    this.syncScrollPosition(this.scrollEl)
     return true
   }
 
-  scrollToTask(taskKey, options = {}) {
+  scrollToTask(taskKey: GanttKey, options: GanttScrollToOptions = {}) {
     if (!this.scrollEl) return false
     const task = this.findTaskByKey(taskKey)
     if (!task) return false
@@ -602,8 +450,8 @@ export default class VanillaGantt {
     const viewportWidth = this.horizontalViewportWidth
     const nextLeft = this.scrollOffsetForAlign(startX, endX, viewportWidth, align, this.scrollLeft)
     const maxLeft = Math.max(0, this.chartWidth - viewportWidth)
-    this.scrollLeft = this.clampValue(nextLeft, 0, maxLeft)
-    this.scrollEl.scrollLeft = this.scrollLeft
+    this.scrollEl.scrollLeft = this.clampValue(nextLeft, 0, maxLeft)
+    this.syncScrollPosition(this.scrollEl)
 
     if (options.highlight !== false) {
       this.setHighlight({
@@ -615,7 +463,7 @@ export default class VanillaGantt {
   }
 
   findTaskByKey(taskKey) {
-    return this.rowMetrics.allTasks.find(task => this.isSameKey(this.taskKey(task), taskKey)) || null
+    return this.rowMetrics.taskByKey[taskKey] || null
   }
 
   scrollOffsetForAlign(start, end, viewportSize, align, current) {
@@ -653,6 +501,10 @@ export default class VanillaGantt {
     this.invalidateRowCache()
     this.timelineUnitsCache = null
     this.cleanup()
+    // Filtering or collapsing a tree can shrink both axes. A new scroll node
+    // starts at zero and may never emit a scroll event to correct stale offsets.
+    if (this.scrollTop) this.scrollTop = this.clampValue(this.scrollTop, 0, Math.max(0, this.bodyHeight - this.verticalViewportHeight))
+    if (this.scrollLeft) this.scrollLeft = this.clampValue(this.scrollLeft, 0, Math.max(0, this.chartWidth - this.horizontalViewportWidth))
     this.activeVirtualWindow = this.virtualWindow
     this.activeVirtualRowWindow = this.virtualRowWindow
 
@@ -837,7 +689,7 @@ export default class VanillaGantt {
     if (this.rootEl) this.rootEl.style.setProperty('--vg-left-width', `${width}px`)
     if (this.leftHeaderEl) this.leftHeaderEl.style.gridTemplateColumns = this.tableGridTemplateColumns
     if (this.leftBodyInner) {
-      Array.from(this.leftBodyInner.children).forEach(row => {
+      Array.from<HTMLElement>(this.leftBodyInner.children).forEach(row => {
         row.style.gridTemplateColumns = this.tableGridTemplateColumns
       })
     }
@@ -906,7 +758,7 @@ export default class VanillaGantt {
 
   bindRowDrag(rowEl, row) {
     const rowKey = this.recordKey(row)
-    const dragHandles = Array.from(rowEl.querySelectorAll('[data-vg-row-drag-handle]'))
+    const dragHandles = Array.from<HTMLElement>(rowEl.querySelectorAll('[data-vg-row-drag-handle]'))
     const hasHandle = dragHandles.length > 0
     rowEl.classList.add('vg-row--draggable')
     rowEl.classList.toggle('vg-row--handle-draggable', hasHandle)
@@ -1192,6 +1044,27 @@ export default class VanillaGantt {
     return !Number.isFinite(minWidth) || minWidth <= 0 || unit.width >= minWidth
   }
 
+  // Use the same path for native scroll events and immediate API jumps.
+  syncScrollPosition(scroll: HTMLElement) {
+    const previousScrollLeft = this.scrollLeft
+    const previousScrollTop = this.scrollTop
+    this.scrollTop = scroll.scrollTop
+    this.scrollLeft = scroll.scrollLeft
+    if (previousScrollTop !== this.scrollTop && this.leftBodyInner) {
+      this.leftBodyInner.style.transform = `translate3d(0, -${this.scrollTop}px, 0)`
+    }
+    if (previousScrollLeft !== this.scrollLeft && this.timelineStage) {
+      this.timelineStage.style.transform = `translate3d(-${this.scrollLeft}px, 0, 0)`
+    }
+    const refreshX = previousScrollLeft !== this.scrollLeft && this.shouldRefreshVirtualWindow()
+    const refreshY = previousScrollTop !== this.scrollTop && this.shouldRefreshVirtualRows()
+    if (refreshX || refreshY) {
+      const reason = { x: refreshX, y: refreshY }
+      if (this.customScrollbarDragActive) this.scheduleScrollbarDragVirtualRender(reason)
+      else this.scheduleVirtualRender(reason)
+    }
+  }
+
   renderBody() {
     const wrap = el('div', `vg-scroll-wrap${this.scrollbarOptions.alwaysVisible ? ' vg-scroll-wrap--custom' : ''}`)
     wrap.style.setProperty('--vg-scrollbar-width', `${this.scrollbarWidth}px`)
@@ -1222,27 +1095,11 @@ export default class VanillaGantt {
     scroll.append(stage)
 
     const onScroll = () => {
-      const previousScrollLeft = this.scrollLeft
-      const previousScrollTop = this.scrollTop
-      this.scrollTop = scroll.scrollTop
-      this.scrollLeft = scroll.scrollLeft
-      if (previousScrollTop !== this.scrollTop && this.leftBodyInner) {
-        this.leftBodyInner.style.transform = `translate3d(0, -${this.scrollTop}px, 0)`
-      }
-      if (previousScrollLeft !== this.scrollLeft && this.timelineStage) {
-        this.timelineStage.style.transform = `translate3d(-${this.scrollLeft}px, 0, 0)`
-      }
+      this.syncScrollPosition(scroll)
       if (typeof this.options.onScroll === 'function') {
         this.options.onScroll({ scrollLeft: this.scrollLeft, scrollTop: this.scrollTop })
       }
       if (this.customScrollbarUpdater) this.customScrollbarUpdater()
-      const refreshX = previousScrollLeft !== this.scrollLeft && this.shouldRefreshVirtualWindow()
-      const refreshY = previousScrollTop !== this.scrollTop && this.shouldRefreshVirtualRows()
-      if (refreshX || refreshY) {
-        const reason = { x: refreshX, y: refreshY }
-        if (this.customScrollbarDragActive) this.scheduleScrollbarDragVirtualRender(reason)
-        else this.scheduleVirtualRender(reason)
-      }
     }
     scroll.addEventListener('scroll', onScroll)
     this.disposers.push(() => scroll.removeEventListener('scroll', onScroll))
@@ -1658,7 +1515,7 @@ export default class VanillaGantt {
     svg.append(arrow)
   }
 
-  linkLineMode(link = {}) {
+  linkLineMode(link: Partial<GanttTaskLink> = {}) {
     const globalMode = this.dependency.lineMode || {}
     const linkMode = link.lineMode || {}
     const pattern = link.linePattern || linkMode.pattern || (link.dashed ? 'dashed' : globalMode.pattern || 'solid')
@@ -1750,7 +1607,7 @@ export default class VanillaGantt {
     return fromKeys.some(from => toKeys.some(to => `${String(from)}->${String(to)}` === pairKey))
   }
 
-  applyLinkPattern(path, pattern = 'solid', link = {}) {
+  applyLinkPattern(path, pattern = 'solid', link: Partial<GanttTaskLink> = {}) {
     if (link.dashed || pattern === 'dashed') {
       path.setAttribute('stroke-dasharray', '6 4')
       return
@@ -2150,7 +2007,7 @@ export default class VanillaGantt {
       const opacity = String(this.dependency.dimOpacity === undefined ? 0.18 : this.dependency.dimOpacity)
       fo.classList.add('vg-task-fo--dimmed')
       fo.style.setProperty('--vg-dim-opacity', opacity)
-      Array.from(fo.children).forEach(child => {
+      Array.from<HTMLElement | SVGElement>(fo.children).forEach(child => {
         if (child && child.style) child.style.opacity = opacity
       })
     }
@@ -2199,22 +2056,19 @@ export default class VanillaGantt {
     return Math.round(Number(value || 0) * 100) / 100
   }
 
-  shouldDenseRenderTask(task) {
+  shouldDenseRenderTask(task, width: number) {
     const options = this.denseRenderOptions
     if (!options || task.__denseGroup || task.parentAggregate || task.striped) return false
     if (this.taskMilestones(task).length) return false
-    if (task.draggable === true || this.taskBar.draggable === true || this.dependency.linkCreatable) return false
+    // A merged SVG path cannot dispatch pointer events to its individual tasks.
+    if (this.dependency.linkCreatable || this.isTaskDraggable(task)) return false
 
-    const startTime = toTime(this.taskStart(task))
-    const endTime = toTime(this.taskEnd(task))
-    if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime <= startTime) return false
-
-    const width = this.durationWidth(startTime, endTime)
+    if (task.__endTime <= task.__startTime) return false
     const maxTaskWidth = Number(options.maxTaskWidth === undefined ? 8 : options.maxTaskWidth)
     return Number.isFinite(maxTaskWidth) && maxTaskWidth > 0 && width <= maxTaskWidth
   }
 
-  denseTaskStyle(task, row) {
+  denseTaskStyle(task, row, index: number) {
     const options = this.denseRenderOptions || {}
     const payload = {
       taskRecord: task,
@@ -2233,16 +2087,13 @@ export default class VanillaGantt {
     const className = typeof options.className === 'function'
       ? options.className(payload)
       : options.className
-    const style = fill ? null : this.resolveStyle(this.taskBar.barStyle, {
-      taskRecord: task,
-      index: task.__renderIndex || 0,
-      startDate: new Date(toTime(this.taskStart(task))),
-      endDate: new Date(toTime(this.taskEnd(task))),
-      ganttInstance: this
-    })
-
+    // Resolve a dynamic bar style at most once, before grouping replaces the
+    // individual task indexes with path indexes.
+    const color = fill || task.fill || task.color
+    const style = color && task.height ? null : this.taskStyle(task, index)
     return {
-      fill: fill || task.fill || task.color || (style && style.barColor) || '#69c9c0',
+      fill: color || style?.barColor || '#69c9c0',
+      height: this.taskRenderHeight(task, style),
       opacity: Number.isFinite(Number(opacity)) ? Math.max(0, Math.min(1, Number(opacity))) : undefined,
       className: className || '',
       shape: options.shape === 'circle' ? 'circle' : 'rect'
@@ -2273,7 +2124,7 @@ export default class VanillaGantt {
 
     const payload = this.createMilestonePayload(item, { x, y, width, height })
     const custom = this.resolveContent(this.taskBar.milestoneCustomLayout, payload)
-    fo.append(custom || this.renderDefaultMilestone(payload))
+    fo.append(custom || this.renderDefaultMilestone())
     this.bindMilestoneInteractions(fo, item)
     return fo
   }
@@ -2451,7 +2302,7 @@ export default class VanillaGantt {
     return root
   }
 
-  createTaskPayload(task, extra = {}) {
+  createTaskPayload(task, extra: Partial<GanttTaskBarCustomLayoutContext> = {}) {
     const row = extra.row || this.rowById[task.__rowId]
     const sourceTask = extra.sourceTask || this.findSourceTask(task) || task
     const startTime = extra.startDate ? extra.startDate.getTime() : toTime(this.taskStart(sourceTask))
@@ -2483,7 +2334,7 @@ export default class VanillaGantt {
     }
   }
 
-  createMilestonePayload(item, extra = {}) {
+  createMilestonePayload(item, extra: Partial<GanttMilestoneCustomLayoutContext> = {}) {
     const row = this.rowById[item.task.__rowId]
     return {
       milestone: item.milestone,
@@ -2523,23 +2374,13 @@ export default class VanillaGantt {
   }
 
   findSourceTask(task) {
-    const rowKey = task.__rowId
-    const taskKey = this.taskKey(task)
-    if (!rowKey || !taskKey) return null
-    const record = this.findRecordByKey(rowKey)
-    const tasks = record && Array.isArray(record[this.taskBar.tasksField]) ? record[this.taskBar.tasksField] : []
-    return tasks.find(item => this.taskKey(item) === taskKey) || null
-  }
-
-  findRecordByKey(recordKey, records = this.options.records) {
-    for (const record of records || []) {
-      if (this.recordKey(record) === recordKey) return record
-      if (record.children) {
-        const found = this.findRecordByKey(recordKey, record.children)
-        if (found) return found
-      }
-    }
-    return null
+    const row = task.__rowRecord || this.rowById[task.__rowId]
+    const tasks = row && row[this.taskBar.tasksField]
+    if (!Array.isArray(tasks) || task.parentAggregate || task.__denseGroup) return null
+    const source = tasks[task.__sourceIndex]
+    const key = this.taskKey(task)
+    if (source && this.taskKey(source) === key) return source
+    return key == null ? null : tasks.find(item => this.taskKey(item) === key) || null
   }
 
   snapDragDelta(deltaMs) {
@@ -2680,7 +2521,7 @@ export default class VanillaGantt {
     return arrow
   }
 
-  applyLineStyle(line, style = {}) {
+  applyLineStyle(line, style: GanttLineStyle = {}) {
     if (style.lineWidth !== undefined) line.setAttribute('stroke-width', style.lineWidth)
     if (style.lineDash) line.setAttribute('stroke-dasharray', style.lineDash.join(' '))
   }
@@ -2728,7 +2569,7 @@ export default class VanillaGantt {
   }
 
   recordKey(record) {
-    return record.__recordKey || record[this.options.recordKeyField]
+    return record.__recordKey ?? record[this.options.recordKeyField]
   }
 
   taskKey(task) {
@@ -2770,11 +2611,9 @@ export default class VanillaGantt {
     return task[label] === undefined ? String(label) : String(task[label])
   }
 
-  taskStyle(task) {
+  taskStyle(task, index = task.__renderIndex ?? task.__sourceIndex ?? 0) {
     const style = task.parentAggregate ? this.taskBar.projectStyle : this.taskBar.barStyle
-    const index = task.__renderIndex === undefined
-      ? this.renderTasks.findIndex(item => this.taskKey(item) === this.taskKey(task))
-      : task.__renderIndex
+    if (typeof style !== 'function') return style || {}
     return this.resolveStyle(style, {
       taskRecord: task,
       index,
@@ -2843,7 +2682,7 @@ export default class VanillaGantt {
   }
 
   durationWidth(start, end) {
-    return Math.max(this.taskMinWidth, this.timeToX(end) - this.timeToX(start))
+    return Math.max(this.taskMinWidth, (toTime(end) - toTime(start)) * this.pxPerMs)
   }
 
   rowTop(recordKey) {
@@ -2897,12 +2736,12 @@ export default class VanillaGantt {
     return task.offsetY === undefined ? this.taskBar.offsetY : task.offsetY
   }
 
-  taskRenderHeight(task) {
+  taskRenderHeight(task, resolvedStyle?: { height?: number }) {
     if (task.parentAggregate && task.height !== undefined) return task.height
     const lane = this.taskLane(task)
     if (lane && this.laneByKey[lane]) return this.laneByKey[lane].height
     if (task.height) return task.height
-    const style = this.taskStyle(task)
+    const style = resolvedStyle ?? this.taskStyle(task)
     return style.height || this.options.taskHeight
   }
 
@@ -2941,6 +2780,7 @@ export default class VanillaGantt {
           dateIndex,
           key: `${unit}-${cursor.toISOString()}`,
           title: this.formatUnitLabel(cursor, unit),
+          label: '',
           startDate: new Date(unitStart),
           endDate: new Date(unitEnd),
           days: Math.max(1, Math.ceil((unitEnd - unitStart) / (24 * HOUR))),
@@ -3168,7 +3008,7 @@ export default class VanillaGantt {
     return this.options.taskListTable || {}
   }
 
-  get rowMetrics() {
+  get rowMetrics(): RowIndex {
     if (!this.rowCache) {
       this.rowCache = this.buildRowCache()
     }
@@ -3187,7 +3027,7 @@ export default class VanillaGantt {
     return normalizeRestTimeOptions(this.taskBar.restTime)
   }
 
-  taskRestTimeSegments(task, width) {
+  taskRestTimeSegments(task, width?: number) {
     const options = this.restTimeOptions
     if (!options) return []
     const sourceTask = this.findSourceTask(task) || task
@@ -3351,23 +3191,21 @@ export default class VanillaGantt {
   }
 
   get startTime() {
-    const value = this.options.minDate || this.derivedStartTime
-    return toTime(value)
+    const value = this.options.minDate
+    return value === '' || value == null ? this.derivedStartTime : toTime(value)
   }
 
   get endTime() {
-    const value = this.options.maxDate || this.derivedEndTime
-    return toTime(value)
+    const value = this.options.maxDate
+    return value === '' || value == null ? this.derivedEndTime : toTime(value)
   }
 
   get derivedStartTime() {
-    const values = this.allTasks.map(task => toTime(this.taskStart(task))).filter(Number.isFinite)
-    return values.length ? Math.min(...values) : Date.now()
+    return this.rowMetrics.startTime
   }
 
   get derivedEndTime() {
-    const values = this.allTasks.map(task => toTime(this.taskEnd(task))).filter(Number.isFinite)
-    return values.length ? Math.max(...values) : this.derivedStartTime + 24 * HOUR
+    return this.rowMetrics.endTime
   }
 
   get headerHeight() {
@@ -3490,15 +3328,7 @@ export default class VanillaGantt {
   }
 
   get backgroundShades() {
-    if (this.currentRenderSnapshot) return this.currentRenderSnapshot.backgroundShades
-    const fill = this.grid.alternatingBackgroundColor
-    if (!fill) return []
-    return this.majorUnits.filter(unit => unit.dateIndex % 2 === 0).map(unit => ({
-      key: `shade-${unit.key}`,
-      x: unit.x,
-      width: unit.width,
-      fill
-    }))
+    return this.currentRenderSnapshot?.backgroundShades ?? collectBackgroundShades(this, this.majorUnits)
   }
 
   get flatRows() {
@@ -3557,99 +3387,23 @@ export default class VanillaGantt {
   }
 
   get visibleMilestones() {
-    if (this.currentRenderSnapshot) return this.currentRenderSnapshot.visibleMilestones
-    const milestones = []
-    this.visibleTasks.forEach(task => {
-      this.taskMilestones(task).forEach((milestone, index) => {
-        const date = toTime(this.milestoneDate(milestone))
-        if (!Number.isFinite(date)) return
-        if (date < this.virtualWindow.timeStart || date > this.virtualWindow.timeEnd) return
-        milestones.push({ task, milestone, index })
-      })
-    })
-    return milestones
+    return this.currentRenderSnapshot?.visibleMilestones ?? collectVisibleMilestones(this, this.visibleTasks, this.virtualWindow)
   }
 
   get visibleTasks() {
-    if (this.currentRenderSnapshot) return this.currentRenderSnapshot.visibleTasks
-    const tasks = []
-    const tasksField = this.taskBar.tasksField
-    this.renderedRowEntries.forEach(({ row, top }) => {
-      if (row.children) return
-      const rowKey = this.recordKey(row)
-      const rowTasks = this.tasksInWindow
-        ? this.tasksInWindow(rowKey, this.virtualWindow)
-        : (Array.isArray(row[tasksField]) ? row[tasksField] : [])
-      rowTasks.forEach(task => {
-        if (!this.overlapsVirtualRange(this.taskStart(task), this.taskEnd(task))) return
-        tasks.push({
-          ...task,
-          __rowId: rowKey,
-          __rowRecord: row,
-          __rowTop: top
-        })
-      })
-    })
-    return tasks
+    return this.currentRenderSnapshot?.visibleTasks ?? collectVisibleTasks(this, this.renderedRowEntries, this.virtualWindow)
   }
 
   get parentTimelineTasks() {
-    if (this.currentRenderSnapshot) return this.currentRenderSnapshot.parentTimelineTasks
-    const tasks = []
-    this.renderedRowEntries.forEach(({ row, top }) => {
-      if (!row.children || this.isExpanded(row)) return
-      const descendantIds = this.getDescendantRecordKeys(row)
-      const childTasks = this.allTasks.filter(task => {
-        return descendantIds.includes(task.__rowId) &&
-          this.isPrimaryTask(task) &&
-          this.overlapsVirtualRange(this.taskStart(task), this.taskEnd(task))
-      })
-      if (!childTasks.length) return
-
-      const start = Math.min(...childTasks.map(task => toTime(this.taskStart(task))))
-      const end = Math.max(...childTasks.map(task => toTime(this.taskEnd(task))))
-      const progressTasks = childTasks.filter(task => this.taskProgress(task) !== undefined)
-      const progress = progressTasks.length
-        ? Math.round(progressTasks.reduce((total, task) => total + this.taskProgress(task), 0) / progressTasks.length)
-        : undefined
-
-      tasks.push({
-        [this.options.taskKeyField]: `${this.recordKey(row)}__aggregate`,
-        [this.taskBar.startDateField]: start,
-        [this.taskBar.endDateField]: end,
-        [this.taskBar.progressField]: progress,
-        [this.taskBar.statusField]: this.taskStatus(childTasks[0]),
-        title: row.name,
-        subtitle: `${childTasks.length} 个工单`,
-        workStatus: this.aggregateWorkStatus(childTasks),
-        completed: childTasks.every(task => task.completed),
-        predecessorIncomplete: childTasks.some(task => task.predecessorIncomplete),
-        height: Math.max(28, this.rowHeight(row) - 12),
-        offsetY: 6,
-        parentAggregate: true,
-        __rowId: this.recordKey(row),
-        __rowRecord: row,
-        __rowTop: top
-      })
-    })
-    return tasks
+    return this.currentRenderSnapshot?.parentTimelineTasks ?? collectParentTimelineTasks(this, this.renderedRowEntries, this.virtualWindow)
   }
 
   get visibleBackgroundRanges() {
-    if (this.currentRenderSnapshot) return this.currentRenderSnapshot.visibleBackgroundRanges
-    return (this.grid.backgroundRanges || []).filter(range => {
-      return toTime(range.endDate) > this.virtualWindow.timeStart && toTime(range.startDate) < this.virtualWindow.timeEnd
-    })
+    return this.currentRenderSnapshot?.visibleBackgroundRanges ?? collectVisibleBackgroundRanges(this, this.virtualWindow)
   }
 
   get visibleRowBackgroundRanges() {
-    if (this.currentRenderSnapshot) return this.currentRenderSnapshot.visibleRowBackgroundRanges
-    return (this.grid.rowBackgroundRanges || []).filter(range => {
-      return this.visibleRowIds[range.recordKey] &&
-        !this.isExpandedParentRow(range.recordKey) &&
-        toTime(range.endDate) > this.virtualWindow.timeStart &&
-        toTime(range.startDate) < this.virtualWindow.timeEnd
-    })
+    return this.currentRenderSnapshot?.visibleRowBackgroundRanges ?? collectVisibleRowBackgroundRanges(this, this.visibleRowIds, this.virtualWindow)
   }
 
   get markLines() {
@@ -3658,29 +3412,13 @@ export default class VanillaGantt {
   }
 
   get taskLayoutByKey() {
-    if (this.currentRenderSnapshot) return this.currentRenderSnapshot.taskLayoutByKey
-    return this.renderTasks.reduce((map, task) => {
-      const key = this.taskKey(task)
-      if (key === undefined || key === null) return map
-      const y = this.taskY(task)
-      const height = this.taskRenderHeight(task)
-      map[key] = {
-        task,
-        x: this.timeToX(this.taskStart(task)),
-        y,
-        width: this.durationWidth(this.taskStart(task), this.taskEnd(task)),
-        height,
-        centerY: y + height / 2
-      }
-      return map
-    }, {})
+    return this.currentRenderSnapshot?.taskLayoutByKey ?? this.createTaskLayoutByKey(this.renderTasks)
   }
 
   get visibleLinks() {
     if (this.currentRenderSnapshot) return this.currentRenderSnapshot.visibleLinks
-    return this.activeNormalizedLinks.filter(link => {
-      return this.taskLayoutByKey[link.from] && this.taskLayoutByKey[link.to]
-    })
+    const layouts = this.taskLayoutByKey
+    return this.activeNormalizedLinks.filter(link => layouts[link.from] && layouts[link.to])
   }
 
   get activeNormalizedLinks() {

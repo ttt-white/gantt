@@ -1,0 +1,30 @@
+.integration, .integration * { box-sizing: border-box; }
+.integration {
+  overflow: hidden;
+  border: 1px solid #dfe4ee;
+  border-radius: 14px;
+  font: 14px/1.5 system-ui, sans-serif;
+  color: #1c2b4d;
+  background: white;
+}
+.integration header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 22px;
+}
+.integration h2 { font-size: 18px; margin: 0; }
+.integration label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.integration input { accent-color: #365cd8; }
+.integration-chart { height: 386px; }
+.integration-chart .vg { border-inline: 0; }
+.integration footer { padding: 15px 22px; color: #52627f; }
+.integration-chart .vg-table-header-cell { background: #f5f8fd; color: #344662; }
+.integration-chart .vg-task-title { font-size: 13px; font-weight: 600; }
+.integration-chart .vg-task-meta { margin-top: 2px; }
+.integration-chart .vg-task--done { background: #dcf6ee; color: #096553; }
+.integration-chart .vg-task--open { background: #e1ebff; color: #204895; }
+.integration-chart .vg-task--done .vg-task-progress i { background: #209e83; }
+.integration-chart .vg-task--open .vg-task-progress i { background: #4b76e7; }

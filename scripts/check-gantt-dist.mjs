@@ -22,7 +22,7 @@ const failures = []
 for (const relativeFile of distFiles) {
   const file = resolve(root, relativeFile)
   if (!existsSync(file)) {
-    failures.push(`${relativeFile}: file does not exist. Run npm --prefix packages/gantt run build first.`)
+    failures.push(`${relativeFile}: file does not exist. Run pnpm build:gantt first.`)
     continue
   }
 

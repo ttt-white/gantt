@@ -57,8 +57,8 @@ export function linkNetworkByTask(gantt: any, taskKey: GanttKey) {
   const queue = [taskKey]
   taskKeys[taskKey] = true
 
-  while (queue.length) {
-    const current = queue.shift()
+  for (let index = 0; index < queue.length; index++) {
+    const current = queue[index]
     ;(adjacency[current] || []).forEach((nextKey: GanttKey) => {
       if (taskKeys[nextKey]) return
       taskKeys[nextKey] = true

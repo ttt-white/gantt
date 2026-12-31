@@ -65,12 +65,12 @@ export function getVirtualRowWindow(gantt: any): VirtualRowWindow {
 
 export function shouldRefreshVirtualWindow(gantt: any): boolean {
   if (!gantt.isVirtualScrollEnabled || !gantt.activeVirtualWindow) return false
-  const threshold = Math.max(240, gantt.virtualBufferPx * 0.5)
+  const threshold = gantt.virtualBufferPx * 0.5
   return Math.abs(gantt.scrollLeft - gantt.activeVirtualWindow.renderedForLeft) > threshold
 }
 
 export function shouldRefreshVirtualRows(gantt: any): boolean {
   if (!gantt.isVerticalVirtualScrollEnabled || !gantt.activeVirtualRowWindow) return false
-  const threshold = Math.max(240, gantt.virtualRowBufferPx * 0.75)
+  const threshold = gantt.virtualRowBufferPx * 0.75
   return Math.abs(gantt.scrollTop - gantt.activeVirtualRowWindow.renderedForTop) > threshold
 }

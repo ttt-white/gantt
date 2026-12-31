@@ -1,260 +1,114 @@
-import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const staticMode = process.argv.includes('--static')
-const port = Number(process.env.GANTT_BENCHMARK_PORT || 1899)
-const chromePath = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+// Both versions use the same browser, data and viewport. Point GANTT_BASELINE
+// at another built package's dist directory to compare the UMD bundles.
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
+const samples = 7
 
-function emit(payload) {
-  console.log(JSON.stringify(payload, null, 2))
-}
-
-function fail(message) {
-  console.error(message)
-  process.exit(1)
-}
-
-function delay(ms) {
-  return new Promise(resolveDelay => setTimeout(resolveDelay, ms))
-}
-
-async function waitForHttp(url, timeoutMs = 30000) {
-  const startedAt = Date.now()
-  while (Date.now() - startedAt < timeoutMs) {
-    try {
-      const response = await fetch(url)
-      if (response.ok) return
-    } catch (error) {
-      // Server is not ready yet.
+async function measure(directory) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  if (process.env.GANTT_BENCHMARK_DEBUG) page.on('console', message => console.error(message.text()))
+  await page.setContent('<style>*{box-sizing:border-box}</style><div id="chart" style="width:1200px;height:720px"></div>')
+  await page.addStyleTag({ path: resolve(directory, 'VanillaGantt.css') })
+  await page.addScriptTag({ path: resolve(directory, 'VanillaGantt.umd.js') })
+  const result = await page.evaluate(async count => {
+    const { VanillaGantt } = window.VanillaGantt
+    const host = document.getElementById('chart')
+    const start = new Date(2026, 0, 5, 8).getTime()
+    const hour = 3600000
+    const base = {
+      minDate: start, maxDate: start + 24 * hour, rowHeight: 48,
+      timelineHeader: { scales: [{ unit: 'hour', step: 1, colWidth: 72 }] },
+      virtualScroll: { enabled: true, rowBufferPx: 240, bufferPx: 240 }
     }
-    await delay(500)
-  }
-  fail(`Timed out waiting for ${url}`)
-}
-
-function spawnProcess(command, args, options = {}) {
-  const child = spawn(command, args, {
-    cwd: root,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    ...options
-  })
-  child.stdout.on('data', chunk => {
-    if (process.env.GANTT_BENCHMARK_DEBUG) process.stdout.write(chunk)
-  })
-  child.stderr.on('data', chunk => {
-    if (process.env.GANTT_BENCHMARK_DEBUG) process.stderr.write(chunk)
-  })
-  return child
-}
-
-async function launchChrome() {
-  const userDataDir = mkdtempSync(resolve(tmpdir(), 'gantt-benchmark-chrome-'))
-  const chrome = spawn(chromePath, [
-    '--headless=new',
-    '--disable-gpu',
-    '--disable-extensions',
-    '--no-first-run',
-    `--user-data-dir=${userDataDir}`,
-    '--remote-debugging-port=0',
-    'about:blank'
-  ], {
-    stdio: ['ignore', 'ignore', 'pipe']
-  })
-
-  let stderr = ''
-  const wsUrl = await new Promise((resolveWs, rejectWs) => {
-    const timer = setTimeout(() => rejectWs(new Error('Timed out waiting for Chrome DevTools endpoint')), 15000)
-    chrome.stderr.on('data', chunk => {
-      stderr += String(chunk)
-      const match = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/)
-      if (match) {
-        clearTimeout(timer)
-        resolveWs(match[1])
+    const median = values => Number(values.sort((a, b) => a - b)[Math.floor(values.length / 2)].toFixed(2))
+    function sample(fn) {
+      const timings = []
+      for (let i = 0; i < count + 2; i++) {
+        const before = performance.now()
+        fn()
+        if (i >= 2) timings.push(performance.now() - before)
       }
-    })
-    chrome.on('exit', code => {
-      clearTimeout(timer)
-      rejectWs(new Error(`Chrome exited before DevTools was ready: ${code}`))
-    })
-  })
-
-  return {
-    chrome,
-    wsUrl,
-    cleanup() {
-      chrome.kill('SIGTERM')
-      rmSync(userDataDir, { recursive: true, force: true })
+      return median(timings)
     }
-  }
-}
-
-class CdpClient {
-  constructor(wsUrl) {
-    this.ws = new WebSocket(wsUrl)
-    this.nextId = 1
-    this.pending = new Map()
-    this.ready = new Promise((resolveReady, rejectReady) => {
-      this.ws.addEventListener('open', resolveReady, { once: true })
-      this.ws.addEventListener('error', rejectReady, { once: true })
-    })
-    this.ws.addEventListener('message', event => {
-      const message = JSON.parse(String(event.data))
-      if (!message.id || !this.pending.has(message.id)) return
-      const { resolveCall, rejectCall } = this.pending.get(message.id)
-      this.pending.delete(message.id)
-      if (message.error) rejectCall(new Error(message.error.message))
-      else resolveCall(message.result)
-    })
-  }
-
-  async send(method, params = {}) {
-    await this.ready
-    const id = this.nextId++
-    this.ws.send(JSON.stringify({ id, method, params }))
-    return new Promise((resolveCall, rejectCall) => {
-      this.pending.set(id, { resolveCall, rejectCall })
-    })
-  }
-
-  close() {
-    this.ws.close()
-  }
-}
-
-async function createPage(browserWsUrl, url) {
-  const versionUrl = browserWsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.+$/, '/json/new?' + encodeURIComponent(url))
-  const response = await fetch(versionUrl, { method: 'PUT' })
-  if (!response.ok) fail(`Unable to create Chrome target: ${response.status}`)
-  const target = await response.json()
-  const client = new CdpClient(target.webSocketDebuggerUrl)
-  await client.send('Page.enable')
-  await client.send('Runtime.enable')
-  return client
-}
-
-async function evaluate(client, expression) {
-  const result = await client.send('Runtime.evaluate', {
-    expression,
-    awaitPromise: true,
-    returnByValue: true
-  })
-  if (result.exceptionDetails) {
-    throw new Error(result.exceptionDetails.text || 'Runtime.evaluate failed')
-  }
-  return result.result.value
-}
-
-async function waitForExpression(client, expression, timeoutMs = 30000) {
-  const startedAt = Date.now()
-  while (Date.now() - startedAt < timeoutMs) {
-    if (await evaluate(client, expression)) return
-    await delay(500)
-  }
-  fail(`Timed out waiting for expression: ${expression}`)
-}
-
-async function runBrowserBenchmark() {
-  const server = spawnProcess('npm', ['run', 'serve', '--', '--host', '127.0.0.1', '--port', String(port)])
-  const chromeSession = await launchChrome()
-  let client = null
-  try {
-    await waitForHttp(`http://127.0.0.1:${port}/`)
-    client = await createPage(chromeSession.wsUrl, `http://127.0.0.1:${port}/#/performance-benchmark`)
-    await waitForExpression(client, "Boolean(document.querySelector('.benchmark-page .vg-scroll'))")
-
-    const benchmark = await evaluate(client, `new Promise(resolve => {
-      const vm = document.querySelector('.benchmark-page').__vue__;
-      vm.rowCount = 10000;
-      vm.linkCount = 1000;
-      vm.scaleKey = '15m';
-      vm.consoleEnabled = false;
-      vm.applyBenchmark();
-      requestAnimationFrame(() => requestAnimationFrame(async () => {
-        const scroll = document.querySelector('.benchmark-page .vg-scroll');
-        const frames = [];
-        let last = performance.now();
-        for (let index = 0; index < 24; index += 1) {
-          scroll.scrollLeft += 800;
-          await new Promise(requestAnimationFrame);
-          const now = performance.now();
-          frames.push(now - last);
-          last = now;
-        }
-        const metric = vm.metric;
-        resolve({
-          scenario: 'performance-benchmark',
-          metric,
-          maxFrameDuration: Math.max(...frames),
-          longFrameCount: frames.filter(value => value > 120).length
-        });
-      }));
-    })`)
-
-    const denseClient = await createPage(chromeSession.wsUrl, `http://127.0.0.1:${port}/#/dense-visible-tasks`)
-    await waitForExpression(denseClient, "Boolean(document.querySelector('.dense-demo-page .vg-scroll'))")
-    const dense = await evaluate(denseClient, `new Promise(resolve => {
-      requestAnimationFrame(() => requestAnimationFrame(async () => {
-        const page = document.querySelector('.dense-demo-page');
-        const vm = page.__vue__;
-        const scroll = page.querySelector('.vg-scroll');
-        const frames = [];
-        let last = performance.now();
-        for (let index = 0; index < 24; index += 1) {
-          scroll.scrollLeft += 1200;
-          await new Promise(requestAnimationFrame);
-          const now = performance.now();
-          frames.push(now - last);
-          last = now;
-        }
-        resolve({
-          scenario: 'dense-visible-tasks',
-          metric: vm.metric,
-          maxFrameDuration: Math.max(...frames),
-          longFrameCount: frames.filter(value => value > 120).length
-        });
-      }));
-    })`)
-    denseClient.close()
-
-    const result = {
-      mode: 'browser',
-      thresholds: {
-        maxLongFrameCount: 0,
-        maxFrameDurationMs: 120
-      },
-      scenarios: [benchmark, dense]
+    const result = {}
+    const rows = Array.from({ length: 50000 }, (_, i) => ({
+      id: `r${i}`, name: `Station ${i}`,
+      tasks: [{ id: `t${i}`, title: `Task ${i}`, startDate: start + i % 8 * hour, endDate: start + (i % 8 + 2) * hour }]
+    }))
+    for (const n of [10000, 50000]) {
+      console.debug('Mounting', n, 'rows')
+      const options = { ...base, records: rows.slice(0, n) }
+      result[`mount${n}RowsMs`] = sample(() => {
+        const chart = new VanillaGantt(host, options)
+        host.getBoundingClientRect()
+        chart.destroy()
+      })
     }
-
-    emit(result)
-    const failed = result.scenarios.some(item => item.longFrameCount > 0 || item.maxFrameDuration > 120)
-    if (failed) process.exit(1)
-  } finally {
-    if (client) client.close()
-    chromeSession.cleanup()
-    server.kill('SIGTERM')
-  }
-}
-
-function runStaticBenchmarkSmoke() {
-  emit({
-    mode: 'static',
-    scenarios: [
-      { name: 'performance-benchmark', route: '/performance-benchmark' },
-      { name: 'dense-visible-tasks', route: '/dense-visible-tasks' }
-    ],
-    thresholds: {
-      maxLongFrameCount: 0,
-      maxFrameDurationMs: 120
+    console.debug('Looking up tasks')
+    const scrollSamples = []
+    const chart = new VanillaGantt(host, {
+      ...base, records: rows,
+      performance: { enabled: true, onRender: value => scrollSamples.push(value) }
+    })
+    const lookupBatch = () => {
+      for (let i = 0; i < 100; i++) {
+        if (!chart.findTaskByKey(`t${49999 - i}`)) throw new Error('Missing benchmark task')
+      }
     }
-  })
+    // Adapt the batch count to the browser timer resolution. Always report
+    // milliseconds per 100 lookups, even when they take less than one tick.
+    let batches = 1
+    while (batches < 4096) {
+      const before = performance.now()
+      for (let i = 0; i < batches; i++) lookupBatch()
+      if (performance.now() - before >= 5) break
+      batches *= 2
+    }
+    const lookupTime = sample(() => {
+      for (let i = 0; i < batches; i++) lookupBatch()
+    })
+    result.lookup100TasksMs = Number((lookupTime / batches).toFixed(5))
+    console.debug('Scrolling')
+    const frame = () => new Promise(done => requestAnimationFrame(done))
+    await frame()
+    scrollSamples.length = 0
+    const scroll = host.querySelector('.vg-scroll')
+    for (let i = 1; i <= 16; i++) {
+      scroll.scrollTop = 1400 * i
+      scroll.scrollLeft = i % 2 * 460
+      await frame()
+      await frame()
+    }
+    if (!scrollSamples.length) throw new Error('Browser did not render a scroll frame')
+    result.scrollBodyMs = median(scrollSamples.map(value => value.totalDuration))
+    result.maxRowsInScrollWindow = Math.max(...scrollSamples.map(value => value.renderedRowCount))
+    chart.destroy()
+    const tasks = Array.from({ length: 20000 }, (_, id) => ({
+      id: `d${id}`, status: id % 5 ? 'ready' : 'done', height: 28,
+      startDate: start + id * 4000, endDate: start + (id + 1) * 4000
+    }))
+    console.debug('Filtering dense tasks')
+    const dense = new VanillaGantt(host, {
+      ...base, records: [{ id: 'r', name: 'Dense', tasks }],
+      taskBar: { denseRender: { enabled: true, maxTaskWidth: 5, fill: '#326bde' } }
+    })
+    result.denseFilter20000TasksMs = sample(() => dense.setFilter({ statuses: ['ready'] }))
+    result.densePathCount = host.querySelectorAll('.vg-task-dense').length
+    if (!result.densePathCount) throw new Error('Dense tasks were not rendered')
+    dense.destroy()
+    return result
+  }, samples)
+  await page.close()
+  return result
 }
 
-if (staticMode) {
-  runStaticBenchmarkSmoke()
-} else {
-  runBrowserBenchmark().catch(error => fail(error.stack || error.message))
+try {
+  const report = { chromium: browser.version(), samples }
+  if (process.env.GANTT_BASELINE) report.baseline = await measure(process.env.GANTT_BASELINE)
+  report.current = await measure('packages/gantt/dist')
+  console.log(JSON.stringify(report, null, 2))
+} finally {
+  await browser.close()
 }

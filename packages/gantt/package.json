@@ -14,7 +14,10 @@
       "import": "./dist/VanillaGantt.es.js",
       "require": "./dist/VanillaGantt.cjs"
     },
-    "./style.css": "./dist/VanillaGantt.css"
+    "./style.css": {
+      "types": "./types/style.css.d.ts",
+      "default": "./dist/VanillaGantt.css"
+    }
   },
   "files": [
     "dist",
@@ -23,14 +26,32 @@
     "README.md"
   ],
   "scripts": {
-    "build": "vite build"
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run typecheck && npm run build"
   },
   "sideEffects": [
     "*.css",
     "src/*.css"
   ],
   "devDependencies": {
-    "typescript": "^6.0.3",
-    "vite": "^8.0.16"
-  }
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6"
+  },
+  "homepage": "https://ttt-white.github.io/gantt/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ttt-white/gantt.git",
+    "directory": "packages/gantt"
+  },
+  "bugs": {
+    "url": "https://github.com/ttt-white/gantt/issues"
+  },
+  "keywords": [
+    "gantt",
+    "scheduler",
+    "timeline",
+    "svg",
+    "typescript"
+  ]
 }

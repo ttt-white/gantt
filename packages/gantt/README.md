@@ -2,6 +2,8 @@
 
 基于 SVG + DOM `foreignObject` 的通用排产甘特图组件，不绑定 Vue/React 等框架。组件只接收一个 DOM 容器和一份 `options`，通过 `setOptions` 增量更新。
 
+[在线体验](https://ttt-white.github.io/gantt/) · [原生 JavaScript](https://ttt-white.github.io/gantt/#/vanilla) · [React](https://ttt-white.github.io/gantt/#/react) · [Vue 3](https://ttt-white.github.io/gantt/#/vue3) · [配置文档](https://ttt-white.github.io/gantt/#/options)
+
 ## 安装和引入
 
 ```bash
@@ -23,14 +25,13 @@ import '@wimi/gantt/style.css'
 </script>
 ```
 
-## 独立开发和打包
+## 开发和打包
 
-`packages/gantt` 是独立 TypeScript 工具包，不依赖外层 Vue demo 工程。进入包目录后可单独安装依赖并打包：
+核心包只依赖浏览器 DOM，运行时依赖和框架 peer 依赖均为空。在仓库根目录执行以下命令可单独构建核心包。
 
-```bash
-cd packages/gantt
-npm install
-npm run build
+```sh
+pnpm install --frozen-lockfile
+pnpm build:gantt
 ```
 
 打包工具使用 Vite library mode，入口为 `src/index.ts`，产物输出到 `dist`：
@@ -918,22 +919,49 @@ Node | string | { rootContainer?: Node } | null | undefined
 
 返回 `string` 时，组件内部会把字符串放入 `<template>` 并作为 HTML 片段解析。字符串模板适合可信的静态片段；如果拼接业务数据，调用方必须自行转义不可信内容。需要承载用户输入或外部数据时，优先返回 `Node` 或 `{ rootContainer }`。
 
-## 本项目内 demo
+## 在框架中管理生命周期
 
-当前项目只保留一个业务 demo：
+容器必须有可用高度。在挂载后创建实例，数据变更时调用 `setOptions({ records })`，卸载时调用 `destroy()`。以下片段中的 `options` 使用前面的最小示例配置。
 
-```text
-src/views/WorkOrderStatusDemo.vue
+### React
+
+```tsx
+import { useEffect, useRef } from 'react'
+import { VanillaGantt } from '@wimi/gantt'
+import '@wimi/gantt/style.css'
+
+function Schedule() {
+  const container = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!container.current) return
+    const gantt = new VanillaGantt(container.current, options)
+    return () => gantt.destroy()
+  }, [])
+  return <div ref={container} style={{ height: 420 }} />
+}
 ```
 
-路由：
+[完整 React 示例](https://github.com/ttt-white/gantt/blob/main/examples/react/src/App.tsx)
 
-```text
-#/work-order-status
+### Vue 3
+
+```vue
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { VanillaGantt } from '@wimi/gantt'
+import '@wimi/gantt/style.css'
+
+const container = ref<HTMLDivElement>()
+let gantt: VanillaGantt | undefined
+onMounted(() => {
+  gantt = new VanillaGantt(container.value!, options)
+})
+onBeforeUnmount(() => gantt?.destroy())
+</script>
+
+<template>
+  <div ref="container" style="height: 420px"></div>
+</template>
 ```
 
-## 构建
-
-```bash
-npm --prefix packages/gantt run build
-```
+[完整 Vue 3 示例](https://github.com/ttt-white/gantt/blob/main/examples/vue3/src/App.vue) · [业务示例库](https://ttt-white.github.io/gantt/#/examples)

@@ -30,7 +30,8 @@ function countElementTree(node: Node | null): number {
   return count
 }
 
-function trackNode<T extends Node>(node: T, stats: BodyRenderStats, bucket?: keyof Omit<BodyRenderStats, 'nodeCount'>): T {
+function trackNode<T extends Node>(node: T, stats: BodyRenderStats | null, bucket?: keyof Omit<BodyRenderStats, 'nodeCount'>): T {
+  if (!stats) return node
   const count = countElementTree(node)
   stats.nodeCount += count
   if (bucket) stats[bucket] += count
@@ -42,7 +43,7 @@ function canRenderLink(gantt: any, link: any, snapshot: any): boolean {
   return !!(layoutByKey && layoutByKey[link.from] && layoutByKey[link.to])
 }
 
-function appendLinkConnectors(gantt: any, parent: Node, snapshot: any, stats: BodyRenderStats) {
+function appendLinkConnectors(gantt: any, parent: Node, snapshot: any, stats: BodyRenderStats | null) {
   if (!gantt.dependency.linkCreatable) return
   const renderTasks = snapshot ? snapshot.renderTasks : gantt.renderTasks
   const layoutByKey = snapshot ? snapshot.taskLayoutByKey : gantt.taskLayoutByKey
@@ -67,7 +68,7 @@ export function renderBodySvgContent(gantt: any, svg = gantt.bodySvg) {
   gantt.currentRenderSnapshot = gantt.buildRenderSnapshot()
   const snapshotEnd = gantt.now()
   const domStart = snapshotEnd
-  const renderStats = createBodyRenderStats()
+  const renderStats = gantt.isPerformanceEnabled ? createBodyRenderStats() : null
   resetTaskLayerPatch(gantt)
   svg.innerHTML = ''
   svg.append(trackNode(renderDefs(), renderStats))
@@ -118,7 +119,7 @@ export function renderDefs() {
   return defs
 }
 
-export function appendGrid(gantt: any, svg: SVGElement, renderStats = createBodyRenderStats()) {
+export function appendGrid(gantt: any, svg: SVGElement, renderStats: BodyRenderStats | null = createBodyRenderStats()) {
   const snapshot = gantt.currentRenderSnapshot || gantt.buildRenderSnapshot()
   const xWindow = gantt.activeVirtualWindow || gantt.virtualWindow
   const yWindow = gantt.activeVirtualRowWindow || gantt.virtualRowWindow
@@ -162,7 +163,7 @@ export function appendGrid(gantt: any, svg: SVGElement, renderStats = createBody
 
   snapshot.markLines.forEach((markLine: any) => {
     gantt.appendMarkLine(fragment, markLine)
-    renderStats.nodeCount += markLine.content ? 2 : 1
+    if (renderStats) renderStats.nodeCount += markLine.content ? 2 : 1
   })
 
   snapshot.visibleRowBackgroundRanges.forEach((range: any) => {
@@ -199,20 +200,21 @@ export function appendGrid(gantt: any, svg: SVGElement, renderStats = createBody
   })
 
   snapshot.visibleLinks.forEach((link: any) => {
-    if (canRenderLink(gantt, link, snapshot)) renderStats.nodeCount += 3
-    if (canRenderLink(gantt, link, snapshot)) renderStats.linkNodeCount += 3
+    if (renderStats && canRenderLink(gantt, link, snapshot)) {
+      renderStats.nodeCount += 3
+      renderStats.linkNodeCount += 3
+    }
     gantt.appendLink(fragment, link, snapshot)
   })
 
   appendLinkConnectors(gantt, fragment, snapshot, renderStats)
   svg.append(fragment)
-  pruneTaskLayerPatchCache(gantt)
   return renderStats
 }
 
 export function appendGridSliced(gantt: any, svg: SVGElement, snapshot: any, metrics: any) {
   const token = gantt.bodyRenderToken
-  const renderStats = metrics.renderStats || createBodyRenderStats()
+  const renderStats = metrics.renderStats
   const xWindow = snapshot.xWindow
   const yWindow = snapshot.yWindow
   const viewportWidth = Math.max(1, xWindow.xEnd - xWindow.xStart)
@@ -270,7 +272,7 @@ export function appendGridSliced(gantt: any, svg: SVGElement, snapshot: any, met
 
   addRunner(snapshot.markLines, (markLine: any) => {
     gantt.appendMarkLine(svg, markLine)
-    renderStats.nodeCount += markLine.content ? 2 : 1
+    if (renderStats) renderStats.nodeCount += markLine.content ? 2 : 1
   })
 
   addRunner(snapshot.visibleRowBackgroundRanges, (range: any) => {
@@ -300,8 +302,10 @@ export function appendGridSliced(gantt: any, svg: SVGElement, snapshot: any, met
   })
 
   addRunner(snapshot.visibleLinks, (link: any) => {
-    if (canRenderLink(gantt, link, snapshot)) renderStats.nodeCount += 3
-    if (canRenderLink(gantt, link, snapshot)) renderStats.linkNodeCount += 3
+    if (renderStats && canRenderLink(gantt, link, snapshot)) {
+      renderStats.nodeCount += 3
+      renderStats.linkNodeCount += 3
+    }
     gantt.appendLink(svg, link, snapshot)
   })
 

@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+  - apps/*
+  - examples/*
+minimumReleaseAgeExclude:
+  - '@pnpm/exe@10.34.11'
+  - '@pnpm/linux-arm64@10.34.11'
+  - '@pnpm/linux-x64@10.34.11'
+  - '@pnpm/macos-arm64@10.34.11'
+  - '@pnpm/macos-x64@10.34.11'
+  - '@pnpm/win-arm64@10.34.11'
+  - '@pnpm/win-x64@10.34.11'

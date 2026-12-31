@@ -12,12 +12,11 @@ const files = {
   gantt: file('packages/gantt/src/VanillaGantt.ts'),
   css: file('packages/gantt/src/vanilla-gantt.css'),
   readme: file('packages/gantt/README.md'),
-  router: file('src/router.js'),
-  home: file('src/views/HomePage.vue'),
+  demos: file('apps/site/src/catalog.ts'),
   packageJson: file('package.json')
 }
 
-const demoPath = resolve(root, 'src/views/RestTimeDentDemo.vue')
+const demoPath = resolve(root, 'apps/site/src/demos/RestTimeDentDemo.vue')
 const helperPath = resolve(root, 'packages/gantt/src/core/restTime.ts')
 const failures = []
 
@@ -39,8 +38,7 @@ expect('VanillaGantt creates restTimeSegments payload', /restTimeSegments:\s*thi
 expect('VanillaGantt renders default rest dent', /renderTaskRestTimeDent/.test(files.gantt))
 expect('CSS includes dent layer class', /\.vg-task-rest-layer/.test(files.css))
 expect('README documents restTime', /taskBar\.restTime/.test(files.readme))
-expect('router registers rest-time-dent route', /path:\s*'\/rest-time-dent'/.test(files.router))
-expect('home links rest-time-dent demo', /path:\s*'\/rest-time-dent'/.test(files.home))
+expect('catalog includes rest-time-dent demo', files.demos.includes("'rest-time-dent'") && files.demos.includes("'RestTimeDentDemo'"))
 expect('package exposes check:rest-time', /"check:rest-time":\s*"node scripts\/check-rest-time-api\.mjs"/.test(files.packageJson))
 
 if (failures.length) {
