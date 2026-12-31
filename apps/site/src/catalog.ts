@@ -24,3 +24,10 @@ export const integrations = [
   ['react', 'React', '使用 useRef 和 useEffect 管理实例', 'examples/react/src/App.tsx'],
   ['vue3', 'Vue 3', '通过组合式 API 管理实例生命周期', 'examples/vue3/src/App.vue']
 ] as const
+
+export const categories = [
+  ['视图与布局', 'table', ['basic', 'table-columns', 'timeline', 'auto-row-height']],
+  ['任务交互', 'connect', ['row-drag', 'context-menu', 'link-create', 'task-interaction', 'feature-extensions']],
+  ['生产业务', 'layers', ['rest-time-dent', 'capacity-usage', 'work-order-milestone', 'work-order-status', 'work-order-distribution']],
+  ['性能优化', 'bolt', ['virtual-timeline', 'performance-benchmark', 'dense-visible-tasks']]
+] as const satisfies readonly [string, import('./icons').Icon, readonly (typeof demos)[number][0][]][]

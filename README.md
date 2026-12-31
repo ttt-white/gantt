@@ -1,6 +1,6 @@
 # Wimi Gantt
 
-[在线排产图](https://ttt-white.github.io/gantt/) · [示例库](https://ttt-white.github.io/gantt/#/examples) · [配置参考](packages/gantt/README.md)
+[在线排产图](https://ttt-white.github.io/gantt/) · [配置文档](https://ttt-white.github.io/gantt/#/options) · [示例库](https://ttt-white.github.io/gantt/#/examples) · [核心包说明](packages/gantt/README.md)
 
 `@wimi/gantt` 是用 TypeScript、SVG 和 DOM 实现的排产甘特图。核心包没有运行时依赖，任意能提供浏览器 DOM 容器的前端项目均可接入。支持树形资源、时间轴、拖拽、依赖连线、休息时段和双向虚拟滚动。
 
@@ -43,12 +43,19 @@ chart.setOptions({ rowHeight: 64 })
 | [React](https://ttt-white.github.io/gantt/#/react) | [useRef 和 useEffect](examples/react/src/App.tsx) | `pnpm dev:react` |
 | [Vue 3](https://ttt-white.github.io/gantt/#/vue3) | [组合式 API](examples/vue3/src/App.vue) | `pnpm dev:vue3` |
 
+## 查阅文档
+
+在官网按 `/`、`Ctrl K` 或 `⌘ K` 搜索章节、字段和示例。支持完整路径或多个关键词，例如 `taskBar.dragStep` 和 `任务条 拖拽`。用方向键选择，回车打开，Esc 关闭。手机上点顶部搜索图标，或点章节名打开本页目录。
+
+从[全局配置](https://ttt-white.github.io/gantt/#/options/global)进入各模块。字段旁的链接按钮可复制直达地址，例如 [taskBar.restTime](https://ttt-white.github.io/gantt/#/options/taskBar?ref=taskBar.restTime)。
+
 ## 仓库结构
 
 | 路径 | 内容 |
 | --- | --- |
 | [packages/gantt](packages/gantt) | 唯一发布到 npm 的包，包含核心源码、CSS 和公开类型 |
 | [apps/site](apps/site) | Vite 首页、配置文档和 17 个按需加载的功能示例 |
+| [apps/site/src/docs](apps/site/src/docs) | `reference.ts` 维护章节和字段，`guide.ts` 提供可复制的接入代码，搜索结果复用同一份数据 |
 | [examples](examples) | React 和 Vue 3 独立应用，`shared` 提供共用的排程数据和样式 |
 | [tests](tests) | 核心逻辑、离线安装和浏览器交互测试 |
 | [scripts](scripts) | API、产物和数据检查，以及性能基准 |

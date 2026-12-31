@@ -8,6 +8,7 @@
     <title>Wimi Gantt · 排产甘特图</title>
   </head>
   <body>
+    <a class="skip" href="#app">跳到正文</a>
     <header class="site-header">
       <div class="shell nav-inner">
         <a class="wordmark" href="#/" aria-label="Wimi Gantt 首页"><img src="/logo.svg" width="34" height="34" alt="" />Wimi Gantt</a>
@@ -16,12 +17,26 @@
           <a href="#/examples">示例库</a>
           <a href="#/options">配置文档</a>
         </nav>
+        <button class="search-trigger" aria-label="搜索文档和示例" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k /">
+          <i data-icon="search"></i><span>搜索文档和示例</span><kbd>/</kbd>
+        </button>
         <a class="github" href="https://github.com/ttt-white/gantt" target="_blank" rel="noreferrer" aria-label="GitHub 仓库">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.55v-2.15c-3.21.7-3.89-1.36-3.89-1.36-.52-1.34-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.97.11-.75.41-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.51-1.47.11-3.05 0 0 .97-.31 3.17 1.18a11.03 11.03 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.76.12 3.05a4.47 4.47 0 0 1 1.19 3.1c0 4.43-2.7 5.4-5.27 5.69.42.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.55A11.5 11.5 0 0 0 12 .7Z"/></svg>
           <span>GitHub</span><i data-icon="external"></i>
         </a>
       </div>
     </header>
+    <dialog id="search" aria-label="搜索文档和示例">
+      <div class="search-row">
+        <i data-icon="search"></i>
+        <input type="search" aria-label="搜索配置项" autocomplete="off" spellcheck="false" aria-controls="matches" placeholder="搜索字段、类型、章节或示例" autofocus />
+        <button aria-label="关闭搜索"><i data-icon="close"></i></button>
+      </div>
+      <p role="status" class="search-caption"></p>
+      <div id="matches" role="listbox" aria-label="搜索结果"></div>
+      <footer><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></footer>
+    </dialog>
+    <div id="copy-result" role="status"></div>
     <main id="app" tabindex="-1"></main>
     <template id="home">
       <div class="home">
@@ -32,8 +47,7 @@
             <p class="intro">原生 TypeScript 构建，支持任务拖拽、工序依赖和双向虚拟滚动。</p>
             <div class="hero-actions">
               <a class="primary" href="#/examples">浏览示例<i data-icon="arrow"></i></a>
-              <button id="copy" class="install" aria-label="复制安装命令"><span aria-hidden="true">$</span><code>npm i @wimi/gantt</code><i data-icon="copy"></i></button>
-              <span role="status" class="copy-result"></span>
+              <button id="copy" data-copy class="install" aria-label="复制安装命令"><span aria-hidden="true">$</span><code>npm i @wimi/gantt</code><i data-icon="copy"></i></button>
             </div>
           </section>
           <section class="board" aria-label="可交互排产示例">

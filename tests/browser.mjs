@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { checkDocumentation } from './documentation.mjs'
 import { checkVirtualScroll } from './scroll.mjs'
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
@@ -63,6 +64,17 @@ async function checkSite(url) {
   assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.endsWith('.js')).length), 1)
   await page.locator('[data-task-key="0-0"]').click()
   await page.locator('.vg-link-start').first().waitFor()
+  await page.getByRole('button', { name: '日视图' }).click()
+  assert.ok(await page.locator('.vg-link-start').count() > 0, 'active view should retain dependency selection')
+  const board = await page.locator('#preview .vg').elementHandle()
+  for (const width of [1100, 540, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.waitForFunction(expected => document.querySelector('#preview .vg-table-header-cell').offsetWidth === expected,
+      width < 650 ? 120 : 182)
+    if (width === 1100) assert.ok(await board.evaluate(el => el.isConnected), 'resizing should retain the chart')
+    assert.ok(await page.locator('.vg-link-start').count() > 0, 'resizing should retain selection')
+    assert.match(await page.locator('.board-hint').textContent(), /钢板下料/)
+  }
   await page.locator('#reset').click()
   assert.equal(await page.locator('.vg-link-start').count(), 0)
   await page.getByRole('button', { name: '周视图' }).click()
@@ -77,6 +89,20 @@ async function checkSite(url) {
   await page.locator('.demo-list').waitFor()
   const routes = await page.locator('.demo-list a').evaluateAll(links => links.map(a => [a.hash, a.querySelector('b').textContent]))
   assert.equal(routes.length, 17)
+  const filters = page.getByRole('group', { name: '筛选示例' })
+  await filters.getByText('性能优化').click()
+  assert.equal(await page.locator('.demo-list a:visible').count(), 3)
+  await page.locator('.demo-list a[href="#/virtual-timeline"]').click()
+  await page.locator('#demo .vg').waitFor()
+  await page.goBack()
+  await filters.locator('[aria-pressed="true"]').filter({ hasText: '性能优化' }).waitFor()
+  await filters.getByText('全部').click()
+  assert.equal(await page.locator('.demo-list a:visible').count(), 17)
+  await page.locator('#integration-links .react').click()
+  await page.locator('.integration .vg').waitFor()
+  await page.locator('.switch-example a[href="#/vue3"]').click()
+  await page.locator('.integration h2').filter({ hasText: 'Vue 3' }).waitFor()
+  assert.equal(await page.locator('.vg').count(), 1)
   for (const id of ['react', 'vue3', 'vanilla']) {
     await page.goto(`${url}#/${id}`)
     await checkIntegration()
@@ -120,26 +146,12 @@ async function checkSite(url) {
     }
     assert.deepEqual(errors, [], hash)
   }
-  await page.goto(`${url}#/options`)
-  await page.locator('.docs-card').first().waitFor()
-  assert.ok(await page.locator('.docs-card').count() > 5)
-  const search = page.getByRole('searchbox', { name: '搜索配置项' })
-  await search.fill('taskBar.restTime')
-  assert.equal(await page.locator('.docs-card tbody code').textContent(), 'restTime')
-  await search.fill('no-such-field')
-  await page.getByRole('status').filter({ hasText: '未找到' }).waitFor()
-  await search.clear()
-  await page.locator('.docs-card pre').first().waitFor()
-  console.log('All 17 feature demos, context menu and options documentation passed.')
+  console.log('All 17 feature demos and context menu passed.')
+  await checkDocumentation(page, url)
   for (const [hash, selector] of [['#/', '#preview .vg'], ['#/examples', '.demo-list'], ['#/options', '.docs-page'], ['#/react', '.integration .vg'], ['#/vue3', '.integration .vg']]) {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto(`${url}${hash}`)
     await page.locator(selector).waitFor()
-    if (hash === '#/options') {
-      assert.ok(await page.locator('.docs-card table').evaluateAll(tables =>
-        tables.every(table => table.scrollWidth <= table.clientWidth)
-      ), 'mobile option descriptions must fit their cards')
-    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `mobile overflow ${hash}`)
   }
   await page.setViewportSize({ width: 1366, height: 900 })

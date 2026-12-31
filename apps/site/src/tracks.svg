@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 310" fill="none">
+  <defs>
+    <pattern id="hatch" width="6" height="6" patternTransform="rotate(33)" patternUnits="userSpaceOnUse"><path d="M0 0v6" stroke="#7196ff" stroke-width="2"/></pattern>
+  </defs>
+  <g opacity=".68">
+    <g stroke="#b0c9fa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 101h256q10 0 10 10v43q0 10 10 10h48m-7-6 7 6-7 6"/>
+      <path d="M326 165h37q10 0 10 10v32q0 10 10 10h52" stroke-dasharray="4 5"/>
+      <path d="M1124 77h130q10 0 10 10v28q0 10 10 10h171m-7-6 7 6-7 6"/>
+      <path d="M1267 190h63q10 0 10 10v36q0 10 10 10h180"/>
+    </g>
+    <rect x="68" y="90" width="159" height="22" rx="6" fill="#c6d8ff"/>
+    <rect x="68" y="90" width="92" height="22" rx="6" fill="#96b4ff"/>
+    <rect x="328" y="154" width="78" height="20" rx="5" fill="#b6eade"/>
+    <rect x="328" y="154" width="5" height="20" rx="2.5" fill="#64cdb7"/>
+    <rect x="109" y="222" width="171" height="19" rx="5" fill="url(#hatch)" opacity=".48"/>
+    <rect x="1117" y="68" width="105" height="18" rx="5" fill="#d8cefc"/>
+    <rect x="1117" y="68" width="4" height="18" rx="2" fill="#ae93f4"/>
+    <rect x="1306" y="115" width="92" height="20" rx="5" fill="#c1d6ff"/>
+    <rect x="1306" y="115" width="49" height="20" rx="5" fill="#87abff"/>
+    <rect x="1158" y="179" width="132" height="22" rx="6" fill="#baceff"/>
+    <rect x="1158" y="179" width="132" height="22" rx="6" fill="url(#hatch)" opacity=".64"/>
+    <path d="m433 209 8 8-8 8-8-8Zm933 29 8 8-8 8-8-8Z" fill="#9bb5fc"/>
+  </g>
+</svg>

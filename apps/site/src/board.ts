@@ -43,6 +43,28 @@ export function mountBoard(root: HTMLElement) {
     detail.textContent = `${task.title} · ${date.format(startDate)} ${time(startDate)} – ${time(endDate)}`
   }
 
+  const resourceWidth = () => width < 650 ? 120 : 182
+
+  function resourceTable(tableWidth: number): VanillaGanttOptions['taskListTable'] {
+    return {
+      tableWidth, columnResizable: false,
+      columns: [{
+        field: 'name', title: '生产资源', width: tableWidth,
+        renderCell: ({ row }) => `<span class="machine">${icon(row.symbol as Icon)}${row.name}</span>`
+      }]
+    }
+  }
+
+  function timeline(tableWidth: number): VanillaGanttOptions['timelineHeader'] {
+    return {
+      scales: [{
+        unit: week ? 'day' : 'hour', step: 1, rowHeight: 42,
+        colWidth: Math.max(week ? 130 : 70, (width - tableWidth) / (week ? 7 : 12)),
+        format: ({ startDate }) => week ? date.format(startDate) : time(startDate)
+      }]
+    }
+  }
+
   function draw() {
     const count = week ? 7 : 1
     const tasks = Array.from({ length: count }, (_, i) => {
@@ -56,25 +78,13 @@ export function mountBoard(root: HTMLElement) {
       button.ariaLabel = `${button.dataset.step === '1' ? '下一' : '上一'}${week ? '周' : '天'}`
     })
     modes.forEach(button => button.setAttribute('aria-pressed', String(week === (button.dataset.mode === 'week'))))
-    const tableWidth = width < 650 ? 120 : 182
+    const tableWidth = resourceWidth()
     const options: VanillaGanttOptions = {
       records: resources.map(([symbol, name], id) => ({ id, name, symbol, tasks: tasks.filter(task => task.row === id) })),
       minDate: at(day, week ? 0 : 8), maxDate: at(day + count - 1, week ? 24 : 20),
       rowHeight: 60,
-      taskListTable: {
-        tableWidth, columnResizable: false,
-        columns: [{
-          field: 'name', title: '生产资源', width: tableWidth,
-          renderCell: ({ row }) => `<span class="machine">${icon(row.symbol as Icon)}${row.name}</span>`
-        }]
-      },
-      timelineHeader: {
-        scales: [{
-          unit: week ? 'day' : 'hour', step: 1, rowHeight: 42,
-          colWidth: Math.max(week ? 130 : 70, (width - tableWidth) / (week ? 7 : 12)),
-          format: ({ startDate }) => week ? date.format(startDate) : time(startDate)
-        }]
-      },
+      taskListTable: resourceTable(tableWidth),
+      timelineHeader: timeline(tableWidth),
       grid: {
         backgroundColor: '#fff', alternatingBackgroundColor: '#fff',
         verticalLine: { lineColor: '#e9edf5' }, horizontalLine: { lineColor: '#e9edf5' }
@@ -99,6 +109,7 @@ export function mountBoard(root: HTMLElement) {
     draw()
   })
   modes.forEach(button => button.onclick = () => {
+    if (button.ariaPressed === 'true') return
     week = button.dataset.mode === 'week'
     draw()
   })
@@ -111,8 +122,13 @@ export function mountBoard(root: HTMLElement) {
   draw()
   const observer = new ResizeObserver(() => {
     if (width === container.clientWidth) return
+    const previous = resourceWidth()
     width = container.clientWidth
-    draw()
+    const tableWidth = resourceWidth()
+    // Keep selection and scroll state. Only rebuild the table at its breakpoint.
+    const patch: VanillaGanttOptions = { timelineHeader: timeline(tableWidth) }
+    if (previous !== tableWidth) patch.taskListTable = resourceTable(tableWidth)
+    chart.setOptions(patch)
   })
   observer.observe(container)
   return () => {
